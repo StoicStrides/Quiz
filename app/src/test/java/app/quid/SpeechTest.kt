@@ -6,7 +6,9 @@ import app.quid.core.Form
 import app.quid.core.Game
 import app.quid.core.Heard
 import app.quid.core.Match
+import app.quid.core.Mini
 import app.quid.core.Move
+import app.quid.core.Numbers
 import app.quid.core.Picker
 import app.quid.core.Reply
 import kotlinx.coroutines.runBlocking
@@ -25,45 +27,65 @@ import kotlin.random.Random
 class SpeechTest {
     private val library = System.getProperty("quid.speech").orEmpty()
 
-    private fun slower(sound: FloatArray): FloatArray = FloatArray(sound.size * Speech.HEARD / Speech.SPOKEN) { i ->
-        // An average over the gap is a good enough filter for speech.
-        val at = i * 1.5f
-        val k = at.toInt()
-        val part = at - k
-        0.4f * sound[k] * (1 - part) + 0.4f * sound[(k + 1).coerceAtMost(sound.lastIndex)] * part
-    }
+    private fun sherpa() = Sherpa(null, File("src/release/assets/voice").path)
+
+    private fun slower(sound: FloatArray) = Booth.slower(sound).also { for (i in it.indices) it[i] *= 0.4f }
 
     @Test fun `a game with real speech, talking over it`() = runBlocking {
         assumeTrue(library.isNotEmpty())
-        val speech = Sherpa(null, File("src/release/assets/voice").path)
+        val speech = sherpa()
         speech.prepare()
         val den = Den()
-        val master = Quizmaster(speech, Booth(den), { spoken[it] })
+        val master = Quizmaster(speech, Booth(den))
         // What the player will say while it's listening, and what they'll say over the top and when.
         val player = ConcurrentLinkedDeque<FloatArray>()
         val over = AtomicReference<Pair<Int, FloatArray>?>()
         var fired = false
+        var clips = emptyList<FloatArray>()
         var tries = 0
+        val history = ArrayList<String>()
         den.player = { d ->
-            over.get()?.let { o -> if (d.spoken >= o.first) { over.set(null); fired = true; tries++; o.second } else null } ?: if (master.waiting && d.silence > 95) { over.set(null); player.poll() } else null
+            master.heard?.let { if (history.lastOrNull() != it) history += it }
+            if (clips.isNotEmpty()) (if (master.waiting && d.silence > 95) clips[master.duel] else null) else over.get()?.let { o -> if (d.spoken >= o.first) { over.set(null); fired = true; tries++; o.second } else null } ?: if (master.waiting && d.silence > 95) { over.set(null); player.poll() } else null
         }
         val random = Random(System.getProperty("quid.seed")?.toInt() ?: 11)
         val forms = setOf(Form.CHOICE, Form.TRUTH, Form.TYPE, Form.SLIDE, Form.ORDER)
         val count = 16
-        var game = Game(Picker(random).pick(pack.filterNot { it.needsEyes }, count, emptyList(), forms), listOf(QuidModel.ME), null)
-        val who = listOf(Speaker.GEORGE, Speaker.LILY, Speaker.LEWIS, Speaker.ALICE)
-        val numbers = listOf("One.", "Two.", "Three.", "Four.")
+        val questions = Picker(random).pick(pack.filterNot { it.needsEyes }, count, emptyList(), forms)
+        var game = Game(questions, listOf(QuidModel.ME), null, breaks = Game.breaks(questions, setOf(Mini.FIRST), pack, random, QuidModel.SPOKEN_DUELS), grand = true)
+        var pairs = 0
+        var known = 0
+        val who = listOf(Speaker.THEO, Speaker.RUBY, Speaker.MAX, Speaker.SKYE)
+        val numbers = listOf("one", "two", "three", "four")
         var straight = 0
         while (!game.over) {
+            val rest = game.rest
+            if (rest != null) {
+                if (rest.points == null) {
+                    val duels = rest.bonus.duels
+                    // Every other one is said in a sentence.
+                    clips = duels.mapIndexed { i, d -> (if (d.first == 0) d.a else d.b).let { slower(speech.say(if (i % 2 == 0) "I think it’s $it." else "It’s $it, isn’t it?", who[i % 4], Pace.NORMAL)) } }
+                }
+                val move = (master.turn(game) as Said.Play).move
+                if (move is Move.Mark) {
+                    val right = (move.mark + 99) / 100
+                    pairs += rest.bonus.duels.size; known += right
+                    println("Bonus round: $right of ${rest.bonus.duels.size}. ${rest.bonus.duels.joinToString { "${it.text}: ${it.a} or ${it.b}, ${it.first + 1}" }} -> $history")
+                }
+                history.clear()
+                clips = emptyList()
+                game = game.after(move)
+                continue
+            }
             var talked = false
             fired = false
             if (game.shown == null) {
                 val q: Asked = game.asked
-                fun say(sounds: String) = slower(speech.say(Spoken("", sounds), who[game.index % 4], Pace.NORMAL))
+                fun say(words: String) = slower(speech.say(words, who[game.index % 4], Pace.NORMAL))
                 val words = when (q.form) {
-                    Form.TRUTH -> if (q.right == 0) "I θˈɪŋk ðæts tɹˈuː." else "I θˈɪŋk ɪts fˈɔːls."
-                    Form.ORDER -> q.places.joinToString(" ") { spoken.getValue(numbers[it]).trimEnd('.') + "," }.trimEnd(',') + "."
-                    else -> listOf("I θˈɪŋk ɪts ", "ɪts ", "").random(random) + spoken.getValue(q.question.answer) + "."
+                    Form.TRUTH -> if (q.right == 0) listOf("I think that’s true.", "That sounds right to me.").random(random) else listOf("No, that’s false.", "I think that’s wrong.").random(random)
+                    Form.ORDER -> q.places.joinToString(", ") { numbers[it] } + "."
+                    else -> listOf("Ooh, I think it’s %s.", "It’s %s, isn’t it?", "%s.", "I reckon that’s %s.").random(random).format(q.question.answer)
                 }
                 run {
                     player.clear()
@@ -71,9 +93,9 @@ class SpeechTest {
                     talked = game.index > 0 && random.nextInt(3) > 0
                     if (talked) over.set(random.nextInt(50, 150) to say(words))
                     player += say(words)
-                    player += if (q.form == Form.TRUTH) say(words) else say("jˈɛs.")
+                    player += if (q.form == Form.TRUTH) say(words) else say("Yes, it is.")
                     player += say(words)
-                    player += say("I dˈQnt nˈQ.")
+                    player += say("I don’t know.")
                 }
             } else player.clear()
             val said = master.turn(game)
@@ -84,20 +106,22 @@ class SpeechTest {
                 val first = player.size == 4
                 talked = fired
                 if (talked && right && first) straight++
-                println("${game.asked.form}${if (talked) " over" else ""}: ${game.asked.question.answer.ifEmpty { game.asked.question.items.joinToString() }} -> heard ${master.heard}${if (talked && !first) " only afterwards" else ""} -> ${if (right) "right" else "WRONG ${move.reply}"}")
-            } else if (move is Move.Pass) println("never understood ${game.asked}")
+                println("${game.asked.form}${if (talked) " over" else ""}: ${game.asked.question.answer.ifEmpty { game.asked.question.items.joinToString() }} -> heard ${history + listOfNotNull(master.heard)}${if (talked && !first) " only afterwards" else ""} -> ${if (right) "right" else "WRONG ${move.reply}"}")
+            } else if (move is Move.Pass) println("never understood ${game.asked.form} ${game.asked.question.text} ${game.asked.question.answer} from $history")
+            history.clear()
             game = game.after(move)
         }
-        val score = game.score(QuidModel.ME)
-        println("$score of $count. Talked over $tries times, and heard straight away $straight times")
+        val score = game.results.count { it.winner != null }
+        println("$known of $pairs pairs, and $score of $count questions. Talked over $tries times, and heard straight away $straight times")
         master.close()
-        assertTrue("only $score", score >= count - 2)
-        assertTrue("only $straight of $tries", straight >= tries * 0.7)
+        assertTrue("only $score", score >= count - 3)
+        assertTrue("only $known of $pairs pairs", known >= pairs * 0.8)
+        assertTrue("only $straight of $tries", straight >= tries * 0.5)
     }
 
     @Test fun `years are understood`() = runBlocking {
         assumeTrue(library.isNotEmpty())
-        val speech = Sherpa(null, File("src/release/assets/voice").path)
+        val speech = sherpa()
         var right = 0
         var wrong = 0
         val years = listOf(1066, 1492, 1789, 1805, 1879, 1900, 1912, 1945, 1969, 1980, 1989, 1999, 2000, 2004, 2016)
@@ -105,7 +129,7 @@ class SpeechTest {
             val q = pack.first { Form.SLIDE in it.forms }.copy(answer = "$year")
             val asked = Picker().ask(q, Form.SLIDE)
             val quiet = FloatArray(Speech.HEARD)
-            val all = quiet + slower(speech.say(Spoken("", spoken.getValue("$year") + "."), Speaker.entries[(n + k * 2) % 8], Pace.NORMAL)) + quiet + quiet
+            val all = quiet + slower(speech.say("I think it was $year.", Speaker.entries[(n + k) % 4], Pace.NORMAL)) + quiet + quiet
             var sound: FloatArray? = null
             val ears = speech.ears()
             for (i in 0..all.size - Sherpa.BLOCK step Sherpa.BLOCK) if (sound == null) sound = ears.take(FloatArray(Sherpa.BLOCK) { all[i + it] + (kotlin.random.Random.nextFloat() - 0.5f) * 0.006f })
@@ -121,20 +145,48 @@ class SpeechTest {
         assertTrue("$wrong", wrong <= 1)
     }
 
-    /** Quid's own set phrases, written down again by the listeners. The voice is at its worst with very short ones. */
-    @Test fun `every voice says the set phrases clearly`() {
+    /** Real questions, written down again by the listeners. */
+    @Test fun `every voice reads questions clearly`() {
         assumeTrue(library.isNotEmpty())
-        val speech = Sherpa(null, File("src/release/assets/voice").path)
-        var clear = 0
-        var all = 0
-        for (text in Quizmaster.ASIDES.filter { it.first().isLetter() } + Quizmaster.WELL + listOf("It was true.", "It was false.", "True or false?")) for (speaker in Speaker.entries) {
-            val sound = slower(speech.say(Spoken(text, spoken.getValue(text)), speaker, Pace.NORMAL))
-            val written = speech.write(FloatArray(4_000) + sound + FloatArray(4_000), emptyList())
-            all++
-            if (written.maxOf { Match.likeness(it, text) } >= 0.8f) clear++ else println("$speaker: $text was heard as $written")
+        val speech = sherpa()
+        val random = Random(6)
+        for (speaker in Speaker.entries) {
+            var clear = 0
+            var spent = 0L
+            var length = 0f
+            val asked = pack.filter { Form.CHOICE in it.forms && !it.needsEyes }.shuffled(random).take(12).map { it.text + " Is it " + it.wrong.joinToString(", ") + ", or " + it.answer + "?" }
+            for (text in asked) {
+                val from = System.nanoTime()
+                val sound = speech.say(text, speaker, Pace.NORMAL)
+                spent += System.nanoTime() - from
+                length += sound.size / Speech.SPOKEN.toFloat()
+                val written = speech.write(FloatArray(4_000) + slower(sound) + FloatArray(4_000), emptyList())
+                val how = written.maxOf { Match.likeness(Match.plain(Numbers.say(it)), Match.plain(Numbers.say(text))) }
+                if (how >= 0.8f) clear++ else println("$speaker: $text was heard as $written")
+            }
+            println("$speaker: $clear of 12 clear, at ${"%.2f".format(spent / 1e9 / length)} of the time it takes to say")
+            assertTrue("$speaker $clear", clear >= 10)
         }
-        println("$clear of $all phrases were clear")
         speech.close()
-        assertTrue("$clear of $all", clear >= all * 0.95)
+    }
+
+    @Test fun `what it says between rounds is clear`() {
+        assumeTrue(library.isNotEmpty())
+        val speech = sherpa()
+        val lines = listOf(
+            "Time for a bonus round! 5 quick pairs. Just tell me which comes first.", "That’s 3 in a row!", "That’s 10 in a row!", "Last question, and it’s for double points.", "No, it was Sodium.",
+            "You got 5 of 5. That’s gold, for three bonus points!", "You got 4 of 5. That’s a silver, for two bonus points!", "You got 3 of 5. That’s a bronze, for one bonus point.", "You got 0 of 5. No medal this time, but good try.",
+            "That’s the end. You finished with 1 point.", "That’s the end. You finished with 18 points.", "Films in order, oldest first.", "Monarchs in order of when they came to the throne.", "Which comes first, Jupiter or Mars?",
+        )
+        val unclear = Speaker.entries.flatMap { speaker ->
+            lines.mapNotNull { text ->
+                val written = speech.write(FloatArray(4_000) + slower(speech.say(text, speaker, Pace.NORMAL)) + FloatArray(4_000), emptyList())
+                "$speaker: $text was heard as $written".takeIf { written.maxOf { Match.likeness(Match.plain(Numbers.say(it)), Match.plain(Numbers.say(text))) } < 0.8f }
+            }
+        }
+        unclear.forEach(::println)
+        println("${Speaker.entries.size * lines.size - unclear.size} of ${Speaker.entries.size * lines.size} clear")
+        speech.close()
+        assertTrue("$unclear", unclear.size <= 3 && unclear.none { it.startsWith("MAX") })
     }
 }

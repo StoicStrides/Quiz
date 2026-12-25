@@ -24,6 +24,8 @@ class Host(
     seen: Seen,
     private val now: () -> Long,
     private val random: Random = Random.Default,
+    private val title: String = "",
+    private val picture: Int = 0,
     private val onView: (View) -> Unit,
 ) {
     private class Place(val key: String, var name: String) {
@@ -48,6 +50,12 @@ class Host(
     private var best = 0L
     private var behind: Map<String, Long> = emptyMap()
     private var openedWith: Long? = null
+
+    // For the awards: everyone's quickest winning buzz, how often they got one that somebody else had just got wrong, and how
+    // often they were beaten to it by a quarter of a second or less.
+    private val quickest = HashMap<String, Long>()
+    private val steals = HashMap<String, Int>()
+    private val near = HashMap<String, Int>()
     private var lateSince: Long? = null
     private var tickedAt = now()
     private var pingedAt = 0L
@@ -71,6 +79,7 @@ class Host(
             is Message.Buzz -> buzz(place.key, message.turn, message.reactionMs)
             is Message.Answer -> answer(place.key, message.turn, message.reply)
             is Message.Pass -> pass(place.key, message.turn)
+            is Message.Mark -> mark(place.key, message.turn, message.mark)
             is Message.Pong -> {
                 place.trips.addLast((now() - message.stamp).coerceAtLeast(0))
                 if (place.trips.size > 6) place.trips.removeFirst()
@@ -132,13 +141,14 @@ class Host(
     // --- Playing ---
 
     /** Starts a game with questions that are new to everyone here. */
-    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form> = setOf(Form.CHOICE)): Boolean {
+    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form> = setOf(Form.CHOICE), minis: Set<Mini> = emptySet()): Boolean {
         if (!canStart) return false
         places.values.filterNot(::here).forEach { places.remove(it.key) }
         val questions = Picker(random).pick(pool, count, places.values.map { it.seen }, forms)
         if (questions.isEmpty()) return false
         games++
-        change(Game(questions, places.keys.toList(), limitMs, buzzers = true))
+        quickest.clear(); steals.clear(); near.clear()
+        change(Game(questions, places.keys.toList(), limitMs, buzzers = true, breaks = Game.breaks(questions, minis, pool, random), grand = minis.isNotEmpty()))
         tell()
         return true
     }
@@ -147,6 +157,7 @@ class Host(
     fun buzz(turn: Turn, reactionMs: Long) = buzz(me, turn, reactionMs)
     fun answer(turn: Turn, reply: Reply) = answer(me, turn, reply)
     fun pass(turn: Turn) = pass(me, turn)
+    fun mark(turn: Turn, mark: Int) = mark(me, turn, mark)
 
     /** Back to the lobby, so that others can join before the next game. */
     fun lobby() {
@@ -182,11 +193,17 @@ class Host(
         best = buzzes.values.min()
         val first = buzzes.filterValues { it == best }.keys.random(random)
         behind = (buzzes - first).mapValues { it.value - best }
+        quickest.merge(first, best, ::minOf)
+        for ((key, late) in behind) if (late < 250) near.merge(key, 1, Int::plus)
         play(Move.Buzz(first))
     }
 
     private fun answer(key: String, turn: Turn, reply: Reply) {
         if (turn == turn()) play(Move.Answer(key, reply))
+    }
+
+    private fun mark(key: String, turn: Turn, mark: Int) {
+        if (turn == turn()) play(Move.Mark(key, mark))
     }
 
     private fun pass(key: String, turn: Turn) {
@@ -199,6 +216,7 @@ class Host(
         val before = game ?: return
         val after = before.after(move)
         if (after === before) return
+        if (after.results.size > before.results.size) after.results.last().let { r -> if (r.winner != null && r.picks.any { it.key != r.winner && it.value != null }) steals.merge(r.winner, 1, Int::plus) }
         change(after)
         tell()
     }
@@ -207,7 +225,7 @@ class Host(
     private fun change(after: Game) {
         val before = game
         game = after
-        val opened = before == null || before.index != after.index || before.go != after.go || before.results.size > after.results.size
+        val opened = before == null || before.rest != null && after.rest == null || before.index != after.index || before.go != after.go || before.results.size > after.results.size
         if (opened || after.holder != before?.holder || after.shown != null) buzzes.clear()
         if (opened) {
             openedWith = after.leftMs
@@ -215,7 +233,7 @@ class Host(
         }
         if (opened || after.holder != before?.holder) lateSince = null
         // Everyone who can see the question has now seen it.
-        if (!after.over && (before == null || before.index != after.index || before.results.size > after.results.size)) {
+        if (!after.over && after.rest == null && (before == null || before.rest != null || before.index != after.index || before.results.size > after.results.size)) {
             val id = after.asked.question.id
             for (place in places.values) if (here(place)) place.seen[id] = System.currentTimeMillis()
         }
@@ -238,6 +256,7 @@ class Host(
             }
         }
         val running = game ?: return
+        running.rest?.let { rest -> if (rest.points == null) if (passed < rest.leftMs) game = running.after(Move.Wait(passed)) else play(Move.Wait(passed)); return }
         if (buzzes.isNotEmpty()) return compareIfReady()
         val left = (if (running.holder != null) running.answerMs else running.leftMs) ?: return
         if (running.over || running.shown != null) return
@@ -264,10 +283,13 @@ class Host(
 
     private fun view(): View {
         val running = game
-        val seats = places.values.map { Seat(it.key, it.name, running?.score(it.key) ?: 0, here(it)) }
-        val lobby = View(number, me, me, seats, turn = turn())
+        val seats = places.values.map { Seat(it.key, it.name, running?.score(it.key) ?: 0, here(it), running?.streak(it.key) ?: 0) }
+        val lobby = View(number, me, me, seats, turn = turn(), title = title, picture = picture)
         if (running == null) return lobby
-        if (running.over) return lobby.copy(stage = Stage.OVER, total = running.questions.size)
+        if (running.over) return lobby.copy(stage = Stage.OVER, total = running.questions.size, awards = awards(running))
+        running.rest?.let { rest ->
+            return lobby.copy(stage = if (rest.points == null) Stage.BONUS else Stage.MARKED, total = running.questions.size, bonus = rest.bonus, marks = rest.marks, points = rest.points.orEmpty())
+        }
         val asked = running.asked
         val shown = running.shown
         return lobby.copy(
@@ -278,8 +300,21 @@ class Host(
             form = asked.form, options = asked.options, matches = asked.matches, claim = asked.claim, range = asked.range,
             picks = running.picks, right = asked.right.takeIf { shown != null && it >= 0 },
             places = if (shown != null) asked.places else emptyList(), answer = if (shown != null) asked.question.answer else "",
-            winner = shown?.winner, behind = behind,
+            winner = shown?.winner, behind = behind, worth = running.worth(running.index),
         )
+    }
+
+    /** At most one of each, and only for something worth mentioning. */
+    private fun awards(running: Game): List<Award> = buildList {
+        fun give(prize: Prize, values: Map<String, Int>, least: Int, best: (Collection<Int>) -> Int = { it.max() }) {
+            val able = values.filter { it.value >= least && it.key in places }
+            if (able.isNotEmpty()) best(able.values).let { v -> able.entries.first { it.value == v }.let { add(Award(prize, it.key, v)) } }
+        }
+        give(Prize.FAST, quickest.mapValues { it.value.toInt() }, 0) { it.min() }
+        give(Prize.STREAK, running.players.associateWith(running::bestStreak), 2)
+        give(Prize.STEAL, steals, 1)
+        give(Prize.BONUS, running.bonus, 1)
+        give(Prize.NEAR, near, 1)
     }
 
     private fun unique(name: String): String {
@@ -299,6 +334,21 @@ class Host(
 
         /** Covers the time that the phones themselves take over a message. */
         private const val SPARE = 60L
+
+        /** As much of a game's name as fits into what a phone can announce, which is measured in bytes. */
+        const val MAX_TITLE = 20
+        fun title(name: String): String {
+            val out = StringBuilder()
+            var i = 0
+            val plain = name.filterNot { it.isISOControl() }.trimStart().replace(Regex("\\s+"), " ")
+            while (i < plain.length) {
+                val next = String(Character.toChars(plain.codePointAt(i)))
+                if ((out.toString() + next).toByteArray().size > MAX_TITLE) break
+                out.append(next)
+                i += next.length
+            }
+            return out.toString()
+        }
 
         fun tidy(name: String): String =
             name.filterNot { it.isISOControl() }.trim().replace(Regex("\\s+"), " ").take(MAX_NAME).trim().ifEmpty { "Player" }

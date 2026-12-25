@@ -5,6 +5,8 @@ import app.quid.core.Ear
 import app.quid.core.Form
 import app.quid.core.Game
 import app.quid.core.Heard
+import app.quid.core.Duel
+import app.quid.core.Mini
 import app.quid.core.Move
 import app.quid.core.Picker
 import app.quid.core.Question
@@ -30,7 +32,6 @@ private val assets = File("src/main/assets")
 internal val pack by lazy {
     Question.read(File(assets, "questions.tsv").readLines().asSequence()) + Question.readSets(File(assets, "sets.tsv").readLines().asSequence())
 }
-internal val spoken by lazy { File(assets, "spoken.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') } }
 
 /** Runs whole games by voice, with somebody pretend to talk to. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,7 +48,7 @@ class QuizmasterTest {
         private val texts = ArrayList<String>()
 
         override fun prepare() { loads++ }
-        override fun say(line: Spoken, speaker: Speaker, pace: Pace): FloatArray { texts += line.words; return floatArrayOf((texts.size - 1).toFloat()) }
+        override fun say(words: String, speaker: Speaker, pace: Pace): FloatArray { texts += words; return floatArrayOf((texts.size - 1).toFloat()) }
         override fun write(sound: FloatArray, expect: List<String>) = texts[sound[0].toInt()].let { listOf(it, it) }
         override fun ears() = object : Ears {
             override var speaking = false
@@ -93,7 +94,7 @@ class QuizmasterTest {
 
     private fun questions(vararg forms: Form, count: Int = 4) = Picker(Random(5)).pick(pack.filterNot { it.needsEyes }, count, emptyList(), forms.toSet())
     private fun game(vararg forms: Form, count: Int = 4) = Game(questions(*forms, count = count), listOf(QuidModel.ME), null)
-    private fun TestScope.master(room: Room) = StandardTestDispatcher(testScheduler).let { Quizmaster(room, room, { it }, it, it) }
+    private fun TestScope.master(room: Room) = StandardTestDispatcher(testScheduler).let { Quizmaster(room, room, making = it, hearing = it) }
 
     /** What somebody who always knows would say. */
     private fun Asked.words(): String = when (form) {
@@ -115,6 +116,29 @@ class QuizmasterTest {
         assertEquals(Said.Again, master.turn(game))
         assertTrue(room.script.any { "every one of them" in it })
         assertEquals("loads once", 1, room.loads)
+    }
+
+    @Test fun `the bonus round can be played by voice`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        val questions = questions(Form.CHOICE, count = 6)
+        var game = Game(questions, listOf(QuidModel.ME), null, breaks = Game.breaks(questions, setOf(Mini.FIRST), pack, Random(3), 5), grand = true)
+        repeat(5) { game = game.after(Move.Answer(QuidModel.ME, game.asked.right)).after(Move.Next) }
+        val duels = game.rest!!.bonus.duels
+        // By name, in a sentence, by number, by saying nothing for one, and one wrong.
+        fun Duel.name(right: Boolean) = if ((first == 0) == right) a else b
+        room.player += listOf(duels[0].name(true), "ooh I think it's ${duels[1].name(true)}", if (duels[2].first == 0) "the first one" else "the second one", "pass", duels[4].name(false))
+        val said = master.turn(game) as Said.Play
+        assertEquals("3 of 5", game.rest!!.bonus.say((said.move as Move.Mark).mark))
+        assertTrue(room.script.any { "bonus round" in it })
+        game = game.after(said.move)
+        assertEquals(Said.Play(Move.Next), master.turn(game))
+        assertTrue("${room.script.takeLast(2)}", room.script.any { "bronze" in it && "3 of 5" in it })
+        game = game.after(Move.Next)
+        assertEquals(6, game.score(QuidModel.ME))
+        room.player += "pass"
+        master.turn(game)
+        assertTrue(room.script.any { "double points" in it })
     }
 
     @Test fun `passing, repeating, the score and stopping all work`() = runTest {
@@ -231,18 +255,12 @@ class QuizmasterTest {
         assertEquals(0, room.closed)
     }
 
-    @Test fun `it knows how to say everything`() = runTest {
-        val room = Room(this)
-        val master = master(room)
-        val missing = Quizmaster.ASIDES.filter { it !in spoken }.toMutableSet()
-        for (q in pack) if (!q.needsEyes) for (form in q.forms - Form.PAIRS) {
-            // Every option, and every claim that could be made.
-            val asked = Picker().ask(q, form)
-            missing += (master.everything(asked) + q.wrong).filter { it !in spoken }
-        }
-        assertEquals("${missing.size} can't be said, such as ${missing.take(5)}", 0, missing.size)
-        // Longer than this and the voice cuts it off.
-        assertTrue(spoken.values.maxOf { it.codePointCount(0, it.length) } < 400)
+    @Test fun `names and numbers are written out the way they're said`() {
+        val aloud = File(assets, "aloud.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
+        assertEquals("Edward the fourth of England", aloud["Edward IV of England"])
+        assertEquals("Wally", aloud["WALL·E"])
+        assertEquals("What is the chemical symbol for scandium?", aloud["What is the chemical symbol for scandium?"] ?: "What is the chemical symbol for scandium?")
+        assertTrue(aloud.values.all { it.isNotBlank() && '\t' !in it })
     }
 }
 

@@ -19,6 +19,7 @@ import android.os.ParcelUuid
 import android.os.SystemClock
 import android.util.Log
 import app.quid.core.Handshake
+import app.quid.core.Host
 import app.quid.core.Pipe
 import app.quid.core.Streams
 import java.io.BufferedInputStream
@@ -26,12 +27,25 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** A game that's close enough to join. [token] is the same for as long as the game is open. */
-data class Found(val token: String, val number: Int)
+data class Found(val token: String, val number: Int, val title: String = "", val picture: Int = 0)
+
+/** What a phone announces about its game. There's only room for 27 bytes. */
+internal class Notice(val token: ByteArray, val number: Int, val picture: Int, title: String) {
+    val title = Host.title(title)
+    fun bytes(door: Int): ByteArray = byteArrayOf('Q'.code.toByte()) + token + number.toByte() + picture.toByte() + door.toByte() + title.trim().toByteArray()
+
+    companion object {
+        fun read(data: ByteArray): Pair<Notice, Int>? {
+            if (data.size !in 7..27 || data[0] != 'Q'.code.toByte()) return null
+            return Notice(data.copyOfRange(1, 4), data[4].toInt() and 0xff, data[5].toInt() and 0xff, String(data, 7, data.size - 7)) to (data[6].toInt() and 0xff)
+        }
+    }
+}
 
 /** Finds phones and connects them. Everything is called from, and reports to, the main thread. */
 interface Radio {
     /** Announces a game, and hands over everyone who connects, until [rest]. */
-    fun host(number: Int, onGuest: (Streams) -> Unit)
+    fun host(number: Int, title: String, picture: Int, onGuest: (Streams) -> Unit)
     fun look(onGames: (List<Found>) -> Unit)
     /** Stops looking, and connects to a game. Gives null if it doesn't work. */
     fun join(game: Found, onDone: (Streams?) -> Unit)
@@ -42,8 +56,9 @@ interface Radio {
  * Bluetooth Low Energy, with no pairing and no internet permission. It works the way Filex does, except that one
  * phone goes on accepting others.
  *
- * All that's announced is the game's number and a random one that's made afresh for each game, so it can't be used
- * to recognise anyone. Names are only sent once the connection is encrypted.
+ * All that's announced is the game's number, a random one that's made afresh for each game, so it can't be used to
+ * recognise anyone, and the game's name and picture if the host gave it any. Players' names are only sent once the connection is
+ * encrypted.
  */
 @SuppressLint("MissingPermission") // The screens ask before anything here runs.
 class BleRadio(context: Context, private val onProblem: (String?) -> Unit) : Radio {
@@ -88,17 +103,17 @@ class BleRadio(context: Context, private val onProblem: (String?) -> Unit) : Rad
 
     // --- Hosting ---
 
-    override fun host(number: Int, onGuest: (Streams) -> Unit) {
+    override fun host(number: Int, title: String, picture: Int, onGuest: (Streams) -> Unit) {
         rest()
-        open(round, number, Handshake.random(6), onGuest)
+        open(round, Notice(Handshake.random(3), number, picture, title), onGuest)
     }
 
-    private fun open(mine: Int, number: Int, token: ByteArray, onGuest: (Streams) -> Unit): Unit = whenOn(mine) {
+    private fun open(mine: Int, notice: Notice, onGuest: (Streams) -> Unit): Unit = whenOn(mine) {
         stopAdvertising()
         server?.let { runCatching { it.close() } }
         val s = adapter!!.listenUsingInsecureL2capChannel()
         server = s
-        advertise(token + number.toByte() + s.psm.toByte())
+        advertise(notice.bytes(s.psm))
         thread(name = "quid-accept", isDaemon = true) {
             while (true) {
                 // Fails when the socket is closed, or when Bluetooth is turned off.
@@ -107,10 +122,10 @@ class BleRadio(context: Context, private val onProblem: (String?) -> Unit) : Rad
                     if (mine != round) return@post hangUp(socket)
                     onGuest(streams(socket))
                     // Some phones stop announcing once somebody has connected.
-                    again(mine, 1_500) { if (server === s) runCatching { stopAdvertising(); advertise(token + number.toByte() + s.psm.toByte()) } }
+                    again(mine, 1_500) { if (server === s) runCatching { stopAdvertising(); advertise(notice.bytes(s.psm)) } }
                 }
             }
-            main.post { if (mine == round && server === s) again(mine, 1_500) { open(mine, number, token, onGuest) } }
+            main.post { if (mine == round && server === s) again(mine, 1_500) { open(mine, notice, onGuest) } }
         }
     }
 
@@ -126,7 +141,7 @@ class BleRadio(context: Context, private val onProblem: (String?) -> Unit) : Rad
             AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
                 .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH).setConnectable(true).setTimeout(0).build(),
             AdvertiseData.Builder().setIncludeDeviceName(false).addServiceUuid(SERVICE).build(),
-            AdvertiseData.Builder().setIncludeDeviceName(false).addServiceData(SERVICE, data).build(),
+            AdvertiseData.Builder().setIncludeDeviceName(false).addManufacturerData(NOBODY, data).build(),
             callback,
         )
     }
@@ -166,10 +181,10 @@ class BleRadio(context: Context, private val onProblem: (String?) -> Unit) : Rad
         scanStarts.addLast(now)
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val data = result.scanRecord?.getServiceData(SERVICE)?.takeIf { it.size == 8 } ?: return
+                val (notice, door) = Notice.read(result.scanRecord?.getManufacturerSpecificData(NOBODY) ?: return) ?: return
                 if (mine != round) return
-                val found = Found(data.copyOf(6).joinToString("") { "%02x".format(it) }, data[6].toInt() and 0xff)
-                heard[found.token] = Heard(result.device, data[7].toInt() and 0xff, found, SystemClock.elapsedRealtime())
+                val found = Found(notice.token.joinToString("") { "%02x".format(it) }, notice.number, notice.title, notice.picture)
+                heard[found.token] = Heard(result.device, door, found, SystemClock.elapsedRealtime())
                 onHeard()
             }
 
@@ -219,6 +234,8 @@ class BleRadio(context: Context, private val onProblem: (String?) -> Unit) : Rad
 
     private companion object {
         const val TAG = "Quid"
+        /** The number set aside for anyone who isn't a company. It leaves the most room for a name. */
+        const val NOBODY = 0xffff
         val SERVICE: ParcelUuid = ParcelUuid.fromString("b1d6c3e4-52a7-4c1f-8e09-7f3a5c9d2e61")
     }
 }

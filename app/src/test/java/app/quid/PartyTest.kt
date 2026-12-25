@@ -4,6 +4,9 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.quid.core.Form
+import app.quid.core.Award
+import app.quid.core.Mini
+import app.quid.core.Prize
 import app.quid.core.Category
 import app.quid.core.Level
 import app.quid.core.Question
@@ -16,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,7 +43,7 @@ private class Ether {
 
     inner class Phone : Radio {
         private var looking: ((List<Found>) -> Unit)? = null
-        override fun host(number: Int, onGuest: (Streams) -> Unit) { open = Found("token$number", number) to onGuest }
+        override fun host(number: Int, title: String, picture: Int, onGuest: (Streams) -> Unit) { open = Found("token$number", number, title, picture) to onGuest }
         override fun look(onGames: (List<Found>) -> Unit) { looking = onGames; hear() }
         fun hear() { if (!broken) looking?.invoke(listOfNotNull(open?.first)) }
         override fun join(game: Found, onDone: (Streams?) -> Unit) {
@@ -78,7 +82,7 @@ class PartyTest {
     }
 
     private fun party(guests: Int): Pair<PartyModel, List<PartyModel>> {
-        val host = phone().also { it.host("Hetty", emptyMap()) }
+        val host = phone().also { it.host("Hetty", "Quizmas", 11, emptyMap()) }
         val joined = List(guests) { n -> phone().also { it.look("Guest $n") { emptyMap() }; it.join(it.games.single()) } }
         until("everyone's in") { host.view!!.seats.size == guests + 1 && joined.all { it.view?.seats?.size == guests + 1 } }
         return host to joined
@@ -127,6 +131,42 @@ class PartyTest {
         assertEquals(3, host.view!!.seats.size)
     }
 
+    @Test fun `everyone plays the mini-game at once, and sees who won it`() {
+        val (host, guests) = party(3)
+        val all = guests + host
+        host.start(pool, 6, null, setOf(Form.CHOICE), setOf(Mini.GRAB))
+        repeat(5) { n ->
+            until("question $n") { all.all { it.view!!.stage == Stage.OPEN && it.view!!.turn.question == n } }
+            for (p in all) p.pass(p.view!!.turn)
+            until("shown") { all.all { it.view!!.stage == Stage.SHOWN } }
+            host.next()
+        }
+        until("the mini-game") { all.all { it.view!!.stage == Stage.BONUS } }
+        assertEquals("the same one for everybody", 1, all.map { it.view!!.bonus }.toSet().size)
+        assertTrue("nothing's given away about the next question", all.all { it.view!!.text.isEmpty() && it.view!!.id.isEmpty() })
+        host.mark(host.view!!.turn, 9)
+        guests[0].mark(guests[0].view!!.turn, 21)
+        until("two are done") { all.all { it.view!!.marks.size == 2 } }
+        assertTrue(all.all { it.view!!.stage == Stage.BONUS })
+        guests[1].mark(guests[1].view!!.turn, 14)
+        // One phone goes away partway through, and nobody's left waiting for it.
+        guests[2].leave()
+        until("marked") { (all - guests[2]).all { it.view!!.stage == Stage.MARKED } }
+        host.next()
+        until("the last question") { (all - guests[2]).all { it.view!!.stage == Stage.OPEN && it.view!!.turn.question == 5 } }
+        assertEquals(2, guests[0].view!!.worth)
+        assertEquals(mapOf("Hetty" to 0, "Guest 0" to 3, "Guest 1" to 2), host.view!!.seats.filter { it.here }.associate { it.name to it.score })
+        val ann = guests[0]
+        ann.buzz(ann.view!!.turn, 412)
+        until("held") { ann.view!!.stage == Stage.HELD }
+        ann.answer(ann.view!!.turn, Reply.Pick(ann.view!!.options.indexOf("right")))
+        until("shown") { ann.view!!.stage == Stage.SHOWN }
+        host.next()
+        until("over") { (all - guests[2]).all { it.view!!.stage == Stage.OVER } }
+        assertEquals(5, ann.view!!.seats.first { it.key == ann.view!!.you }.score)
+        assertTrue("${ann.view!!.awards}", Award(Prize.FAST, ann.view!!.you, 412) in ann.view!!.awards && Award(Prize.BONUS, ann.view!!.you, 3) in ann.view!!.awards)
+    }
+
     @Test fun `closing the game tells everyone, and being removed tells one`() {
         val (host, guests) = party(2)
         host.remove(guests[0].view!!.you)
@@ -139,7 +179,7 @@ class PartyTest {
     }
 
     @Test fun `a game that can't be reached leaves you looking`() {
-        val host = phone().also { it.host("Hetty", emptyMap()) }
+        val host = phone().also { it.host("Hetty", "Quizmas", 11, emptyMap()) }
         val ann = phone().also { it.look("Ann") { emptyMap() } }
         val game = ann.games.single()
         air.broken = true
@@ -151,11 +191,25 @@ class PartyTest {
     }
 
     @Test fun `a connection that fails at first is tried again`() {
-        val host = phone().also { it.host("Hetty", emptyMap()) }
+        val host = phone().also { it.host("Hetty", "Quizmas", 11, emptyMap()) }
         val ann = phone().also { it.look("Ann") { emptyMap() } }
         air.broken = true
         ann.join(ann.games.single())
         air.broken = false
         until("she's in") { radios[1].hear(); host.view!!.seats.size == 2 && ann.step == Step.IN }
+    }
+
+    @Test fun `a game can have a name, as long as it fits`() {
+        val whole = Notice(byteArrayOf(1, 2, 3), 47, 54, "  The Big Family Quiz of the Year")
+        assertEquals("The Big Family Quiz ", whole.title)
+        val sent = whole.bytes(200)
+        assertTrue("${sent.size}", sent.size <= 27)
+        val (read, door) = Notice.read(sent)!!
+        assertEquals(listOf("The Big Family Quiz", 47, 54, 200), listOf(read.title, read.number, read.picture, door))
+        // An emoji is four bytes, and mustn't be cut in half.
+        assertEquals("🎄🎄🎄🎄🎄", Notice.read(Notice(ByteArray(3), 9, 0, "🎄🎄🎄🎄🎄🎄").bytes(1))!!.first.title)
+        assertEquals("", Notice.read(Notice(ByteArray(3), 9, 0, "").bytes(1))!!.first.title)
+        assertNull(Notice.read(byteArrayOf(1, 2, 3)))
+        assertNull(Notice.read(ByteArray(27)))
     }
 }

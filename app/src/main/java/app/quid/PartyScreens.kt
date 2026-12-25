@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -71,8 +72,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.quid.core.Category
 import app.quid.core.Game
 import app.quid.core.Host
+import app.quid.core.Prize
 import app.quid.core.Refusal
 import app.quid.core.Reply
 import app.quid.core.Seat
@@ -92,7 +95,7 @@ private fun names(those: List<String>) = if (those.size < 2) those.joinToString(
 /** 84 becomes 0.08. */
 private fun seconds(ms: Long) = String.format(Locale.UK, if (ms < 10) "%.3f" else "%.2f", ms / 1000.0)
 
-private fun number(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+fun number(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 
 /** A coin that goes on turning while something is being waited for. */
 @Composable
@@ -102,18 +105,25 @@ private fun TurningCoin(size: Dp) {
     Canvas(Modifier.size(size)) { coin(look, center, this.size.width * 0.44f, if (Motion.reduced) 0f else turn, outline = true) }
 }
 
-/** The number of the game, on a coin that spins to a stop. */
+/** What can go on a game's coin instead of its number. Their places matter: phones only send each other the number of the one that's chosen. */
+val PICTURES: List<String> = "🎄 🎅 ⛄ 🎁 🦌 🔔 🎉 🎂 👑 🏆 💎 🔥 🌈 ⭐ 🚀 🌍 🧠 💡 🎲 🎸 🎮 ⚽ 🍕 🍺 ☕ 🍰 🐶 🐱 🦊 🐸 🐧 🦄 🦖 🐙 🦁 🐝 😎 🤓 👻 🤖 👽 🏴‍☠️ ❤️ 🌻".split(" ")
+
+/** A game's coin, with its number or a picture. It spins to a stop. [picture] is 0 for the number, then the ten subjects, then [PICTURES]. */
 @Composable
-private fun NumberCoin(number: Int, size: Dp) {
-    val turn = remember(number) { Animatable(if (Motion.reduced) 0f else 4 * PI.toFloat()) }
-    val look = LocalTone.current.coin()
-    LaunchedEffect(number) { turn.animateTo(0f, Motion.spring(0.75f, 28f)) }
+fun GameCoin(number: Int?, picture: Int, size: Dp, spin: Boolean = true) {
+    val turn = remember(number, picture) { Animatable(if (Motion.reduced || !spin) 0f else 4 * PI.toFloat()) }
+    val tone = LocalTone.current
+    val look = tone.coin()
+    LaunchedEffect(number, picture) { turn.animateTo(0f, Motion.spring(0.75f, 28f)) }
     Box(Modifier.size(size), Alignment.Center) {
+        val there = Modifier.graphicsLayer { alpha = (1f - turn.value * 0.8f).coerceIn(0f, 1f) }
+        val subject = Category.entries.getOrNull(picture - 1)
         Canvas(Modifier.fillMaxSize()) { coin(look, center, this.size.width * 0.44f, turn.value, outline = true) }
-        Text(
-            "$number", Modifier.graphicsLayer { alpha = (1f - turn.value * 0.8f).coerceIn(0f, 1f) }, color = Ink,
-            fontSize = (size.value * 0.27f).sp, fontWeight = FontWeight.W900, letterSpacing = (-1).sp, softWrap = false,
-        )
+        when {
+            subject != null -> Canvas(there.size(size * 0.56f)) { emblem(subject, tone.inks(subject, tone.color(subject)), STILL) }
+            picture > 0 -> Text(PICTURES.getOrElse(picture - 1 - Category.entries.size) { "⭐" }, there.clearAndSetSemantics { }, fontSize = with(LocalDensity.current) { (size * 0.42f).toSp() }, softWrap = false)
+            else -> Text(number?.toString() ?: "?", there, color = Ink, fontSize = with(LocalDensity.current) { (size * 0.27f).toSp() }, fontWeight = FontWeight.W900, letterSpacing = (-1).sp, softWrap = false)
+        }
     }
 }
 
@@ -125,11 +135,11 @@ fun LookingScreen(games: List<Found>, joining: Found?, problem: String?, onJoin:
     LaunchedEffect(games.size) { if (games.isNotEmpty()) Feel.arrive() }
     PaperPage(bottom = { QuietButton("Cancel", Modifier.align(Alignment.CenterHorizontally), onLeave) }) {
         Text(
-            if (joining != null) "Joining game ${joining.number}…" else if (games.isEmpty()) "Looking for games nearby" else "Which game?",
+            if (joining != null) "Joining ${joining.title.ifEmpty { "game ${joining.number}" }}…" else if (games.isEmpty()) "Looking for games nearby" else "Which game?",
             Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.W900,
         )
         Text(
-            problem ?: if (joining != null) "This takes a few seconds." else if (games.isEmpty()) "Someone needs to choose Host on their phone first." else "The number is on the host’s screen.",
+            problem ?: if (joining != null) "This takes a few seconds." else if (games.isEmpty()) "Someone needs to choose Host on their phone first. Every phone needs the same version of Quid." else "Tap the one that’s on the host’s screen.",
             Modifier.padding(top = 10.dp), color = tone.soft,
         )
         if (games.isEmpty() || joining != null) Box(Modifier.fillMaxWidth().padding(top = 70.dp), Alignment.Center) { TurningCoin(170.dp) }
@@ -138,8 +148,8 @@ fun LookingScreen(games: List<Found>, joining: Found?, problem: String?, onJoin:
                 val press = rememberPress(1f)
                 Raised(Modifier.arrive(game.token).fillMaxWidth().clip(Corner).clickable(press.source, null, role = Role.Button) { Feel.tap(); onJoin(game) }, SolidColor(tone.slab), tone.lip(tone.slab), press) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                        Box(Modifier.clearAndSetSemantics { }) { NumberCoin(game.number, 78.dp) }
-                        Text("Game ${game.number}", fontSize = 26.sp, fontWeight = FontWeight.W900)
+                        Box(Modifier.clearAndSetSemantics { }) { GameCoin(game.number, game.picture, 78.dp) }
+                        Text(game.title.ifEmpty { "Game ${game.number}" }, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.W900)
                     }
                 }
             }
@@ -160,14 +170,14 @@ fun LobbyScreen(view: View, problem: String?, onStart: () -> Unit, onRemove: (St
         },
     ) {
         Text(
-            if (view.hosting) "Your game is open" else "You’re in",
+            if (view.title.isNotEmpty()) view.title else if (view.hosting) "Your game is open" else "You’re in",
             Modifier.semantics { heading() }, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.W900,
         )
         Text(
-            problem ?: if (view.hosting) "On the other phones, open Quid, choose Join and pick game ${view.number}. Up to ${Host.MAX_PLAYERS} can play." else "Keep this phone near ${view.name(view.host)}’s.",
+            problem ?: if (view.hosting) "On the other phones, open Quid, choose Join and pick ${view.title.ifEmpty { "game ${view.number}" }}. Up to ${Host.MAX_PLAYERS} can play." else "Keep this phone near ${view.name(view.host)}’s.",
             Modifier.padding(top = 10.dp), color = tone.soft,
         )
-        Box(Modifier.fillMaxWidth().padding(top = 18.dp).semantics(mergeDescendants = true) { contentDescription = "Game number ${view.number}" }, Alignment.Center) { NumberCoin(view.number, 190.dp) }
+        Box(Modifier.fillMaxWidth().padding(top = 18.dp).semantics(mergeDescendants = true) { if (view.picture == 0) contentDescription = "Game number ${view.number}" }, Alignment.Center) { GameCoin(view.number, view.picture, 190.dp) }
         Heading("Players")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             view.seats.forEachIndexed { i, seat -> key(seat.key) {
@@ -240,7 +250,9 @@ fun PartyScreen(
             view.you in view.picks -> if (view.picks[view.you] == null) "You’re sitting this one out" else "Not this time"
             else -> null
         },
-        note = note(view, mine),
+        note = note(view, mine), worth = view.worth, streak = view.seats.firstOrNull { it.key == view.you }?.streak ?: 0,
+        // Only the host's phone has the tune, or a room full of them would be a racket.
+        tune = if (view.hosting && view.stage == Stage.OPEN && view.you !in view.picks) hurry(left, view.limitMs) else null,
         // Every phone in the room turns the colour of whoever buzzed, and stays that way if they got it.
         wash = (view.holder ?: view.winner)?.let { who -> view.seats.indexOfFirst { it.key == who } }?.takeIf { it >= 0 }?.let(::seatColor),
         canAnswer = view.stage == Stage.HELD && mine && answered != view.turn && !lost,
@@ -272,7 +284,7 @@ fun PartyScreen(
                 }
                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Buzzer(view.turn, LocalTone.current.coin(LocalTone.current.color(view.category)), down = pressed == view.turn) { reaction -> if (pressed != view.turn) { pressed = view.turn; onBuzz(view.turn, reaction) } }
-                    QuietButton("Pass", Modifier.alpha(if (pressed == view.turn) 0f else 1f)) { if (pressed != view.turn) onPass(view.turn) }
+                    QuietButton("Pass", Modifier.alpha(if (pressed == view.turn) 0f else 1f)) { if (pressed != view.turn) { Feel.pass(); onPass(view.turn) } }
                 }
             }
         }
@@ -302,6 +314,7 @@ private fun note(view: View, mine: Boolean): String? {
             }
             "${if (who == view.you) "You" else view.name(who)}$what. It’s open again."
         } ?: if (view.turn.go > 0) "No answer in time. It’s open again." else null
+        Stage.SHOWN -> view.seats.firstOrNull { it.key == view.winner }?.takeIf { it.streak >= 3 }?.let { "${if (it.key == view.you) "You’ve got" else "${it.name} has got"} ${it.streak} in a row" }
         else -> null
     }
 }
@@ -378,6 +391,20 @@ private fun Players(view: View) {
     }
 }
 
+/** A mini-game that everyone's playing at once, and then how they all did. */
+@Composable
+fun PartyMini(view: View, onMark: (Turn, Int) -> Unit, onNext: () -> Unit) {
+    val bonus = view.bonus ?: return
+    var sent by remember(view.turn) { mutableStateOf<Int?>(null) }
+    if (view.stage == Stage.BONUS) {
+        val left = view.seats.filter { it.here && it.key !in view.marks && it.key != view.you }.map { it.name }
+        MiniScreen(bonus, sent ?: view.marks[view.you], if (left.isEmpty()) null else "Waiting for ${names(left)}") { if (sent == null) { sent = it; onMark(view.turn, it) } }
+    } else MiniResult(bonus, view.seats.mapIndexed { i, s -> Placing(s.name, i, view.marks[s.key], view.points[s.key] ?: 0, s.key == view.you) }, roll = view.hosting) {
+        if (view.hosting) BigButton("Next round", onClick = onNext)
+        else Text("Waiting for ${view.name(view.host)}", Modifier.fillMaxWidth().padding(vertical = 18.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.W700)
+    }
+}
+
 // --- After it ---
 
 @Composable
@@ -389,8 +416,9 @@ fun TableScreen(view: View, onAgain: () -> Unit, onLobby: () -> Unit, onLeave: (
     val coins = remember { Coins() }
     val window = LocalWindowInfo.current.containerSize
     LaunchedEffect(Unit) {
-        delay(250L + 170L * table.size)
-        Feel.finish()
+        if (view.hosting) Feel.drumroll()
+        delay(if (Motion.reduced) 0 else maxOf(Feel.ROLL_MS, 250L + 170L * table.size))
+        if (view.hosting || winners.any { it.key == view.you }) Feel.finish()
         if (winners.any { it.key == view.you }) coins.from(Offset(window.width / 2f, window.height * 0.3f), 34)
     }
     CoinShower(coins) {
@@ -417,9 +445,33 @@ fun TableScreen(view: View, onAgain: () -> Unit, onLobby: () -> Unit, onLeave: (
                 },
                 Modifier.semantics { heading() }, fontSize = 48.sp, lineHeight = 52.sp, fontWeight = FontWeight.W900, letterSpacing = (-1).sp,
             )
-            Text("Out of ${number(view.total, "question")}", Modifier.padding(top = 4.dp, bottom = 18.dp), color = tone.soft)
+            Text("After ${number(view.total, "question")}", Modifier.padding(top = 4.dp, bottom = 18.dp), color = tone.soft)
             // From last place up to first, so the winner lands last.
             table.forEachIndexed { i, seat -> key(seat.key) { Standing(seat, view.seats.indexOf(seat), seat.key == view.you, best, table.size - i, i in winners.indices) } }
+            if (view.awards.isNotEmpty()) {
+                Heading("Awards")
+                view.awards.forEachIndexed { i, award ->
+                    Surface(Modifier.fillMaxWidth().padding(bottom = 8.dp).arrive(award, table.size + i), shape = Corner, color = tone.slab, contentColor = tone.ink) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                            Dot(view.seats.indexOfFirst { it.key == award.player }, 20.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(award.prize.title, fontSize = 18.sp, fontWeight = FontWeight.W900)
+                                Text(if (award.player == view.you) "You" else view.name(award.player), color = tone.soft)
+                            }
+                            Text(
+                                when (award.prize) {
+                                    Prize.FAST -> "${seconds(award.value.toLong())} seconds"
+                                    Prize.STREAK -> "${award.value} in a row"
+                                    Prize.STEAL -> number(award.value, "steal")
+                                    Prize.BONUS -> number(award.value, "point")
+                                    Prize.NEAR -> if (award.value == 1) "Just beaten once" else "Just beaten ${award.value} times"
+                                },
+                                fontWeight = FontWeight.W700,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

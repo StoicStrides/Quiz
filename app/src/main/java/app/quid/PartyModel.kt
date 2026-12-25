@@ -13,6 +13,7 @@ import app.quid.core.Guest
 import app.quid.core.Handshake
 import app.quid.core.Host
 import app.quid.core.Line
+import app.quid.core.Mini
 import app.quid.core.Question
 import app.quid.core.Refusal
 import app.quid.core.Reply
@@ -58,13 +59,13 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
 
     // --- Hosting ---
 
-    fun host(name: String, seen: Seen) {
+    fun host(name: String, title: String, picture: Int, seen: Seen) {
         leave()
         step = Step.IN
         val number = Random.nextInt(10, 100)
-        val h = Host(number, id, name, seen, SystemClock::elapsedRealtime) { view = it }
+        val h = Host(number, id, name, seen, SystemClock::elapsedRealtime, title = Host.title(title).trim(), picture = picture) { view = it }
         host = h
-        radio.host(number) { streams ->
+        radio.host(number, title, picture) { streams ->
             Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it) }).start()
         }
         tick(h)
@@ -76,7 +77,7 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         main.postDelayed({ tick(h) }, 40)
     }
 
-    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form>) = host?.start(pool, count, limitMs, forms)
+    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form>, minis: Set<Mini> = emptySet()) = host?.start(pool, count, limitMs, forms, minis)
     fun next() = host?.next()
     fun lobby() = host?.lobby()
     fun remove(key: String) = host?.remove(key)
@@ -151,7 +152,7 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private fun cantJoin(game: Found) {
         step = Step.LOOKING
         joining = null
-        problem = "Couldn’t connect to game ${game.number}. Move closer and try again."
+        problem = "Couldn’t connect to ${game.title.ifEmpty { "game ${game.number}" }}. Move closer and try again."
         radio.look { games = it }
     }
 
@@ -171,6 +172,7 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     fun buzz(turn: Turn, reactionMs: Long) { host?.buzz(turn, reactionMs) ?: guest?.buzz(turn, reactionMs) }
     fun answer(turn: Turn, reply: Reply) { host?.answer(turn, reply) ?: guest?.answer(turn, reply) }
     fun pass(turn: Turn) { host?.pass(turn) ?: guest?.pass(turn) }
+    fun mark(turn: Turn, mark: Int) { host?.mark(turn, mark) ?: guest?.mark(turn, mark) }
 
     fun leave() {
         host?.close()

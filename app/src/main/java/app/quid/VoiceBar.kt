@@ -57,7 +57,7 @@ fun Bars(color: Color, modifier: Modifier, level: () -> Float) {
 
 /** What the voice is doing, what it heard, and what you could say. */
 @Composable
-fun VoiceBar(talk: Talk, level: () -> Float, heard: String?, answered: Boolean, over: Boolean = false) {
+fun VoiceBar(talk: Talk, level: () -> Float, heard: String?, answered: Boolean, over: Boolean = false, cutIn: Boolean = true) {
     val tone = LocalTone.current
     val live = talk == Talk.LISTENING
     // A nudge you can feel when it's your turn, for anyone who isn't looking.
@@ -77,7 +77,7 @@ fun VoiceBar(talk: Talk, level: () -> Float, heard: String?, answered: Boolean, 
                 )
                 val more = when {
                     now == Talk.LOADING -> null
-                    now == Talk.READING && !done -> "You can tap an answer without waiting"
+                    now == Talk.READING && !done -> if (cutIn) "Answer whenever you’re ready" else "You can tap an answer without waiting"
                     words != null -> "Heard “$words”"
                     over -> "Say “again” or “stop”"
                     done -> "Say “next”, or wait"

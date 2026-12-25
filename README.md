@@ -9,7 +9,7 @@ permission. Needs Android 13 or newer.
 
 Open the latest run under **Actions**, download **Quid-apk** and install the `Quid.apk` inside it.
 
-It's a big download, at a little over half a gigabyte. Nearly all of that is the voice, which works without the internet.
+It's a big download, at about 400 MB. Nearly all of that is the voice, which works without the internet.
 
 ## Play
 
@@ -19,10 +19,31 @@ back until you've been through all the others. After any question, **Bad questio
 There are six ways to answer, and you choose which can come up: multiple choice, true or false, typing it (spelling is
 forgiven), a slider for years (close counts), putting things in order, and matching pairs.
 
+### Rounds and mini-games
+
+After every five questions there's a mini-game for bonus points, and the last question of all is worth double. You choose which
+of the six can come up, or turn them all off:
+
+| Mini-game | What you do |
+|---|---|
+| Safe cracker | Turn the dial until you feel it clunk, three times |
+| Stop the clock | Stop a clock you can't see at exactly the right time |
+| Coin grab | Grab the coins as they pop up, but not the fakes |
+| Copy the tune | Repeat a tune that gets longer every time |
+| Count the coins | They're only there for a moment |
+| Which comes first? | Eight quick pairs to put in order |
+
+With buzzers, everyone plays the same one at the same time. The best gets three points, the next two and the third one, but
+there's nothing for coming last. On your own you're after a bronze, silver or gold medal. Hands-free, only "Which comes first?"
+can come up, and Quid reads it out.
+
 ### Hands-free
 
 Turn on **Hands-free** for a game on your own. Quid reads out the question and the options, then listens. Say the answer or its
-number, or say one of these:
+number, in a sentence if you like: "ooh, I reckon it's probably Paris" works, and so does "Paris. No, wait, Rome." You don't
+have to wait for it to finish reading. Start talking and it stops to listen, and if that wasn't an answer, it carries on.
+
+You can also say:
 
 | Say | And Quid |
 |---|---|
@@ -32,21 +53,23 @@ number, or say one of these:
 | "Next" | moves on straight away, once you've had the answer |
 | "Stop" | checks that you mean it, then ends the game |
 
-The timer only runs while Quid is waiting for you to speak. Tapping still works and cuts in at any time. There are eight
-voices and three speeds in **Settings**. Matching pairs and questions about flags are left out, because you need to see them.
+The timer only runs while Quid is waiting for you to speak. Tapping still works and cuts in at any time. There are four
+voices and three speeds in **Settings**, where you can also stop it from listening while it's reading. Matching pairs and questions about flags are left out, because you need to see them.
 
 ### With buzzers
 
 Two to eight phones can play together. They need to be in the same room, with Bluetooth on and the same version of Quid.
 
-1. One person chooses **Host**, picks the subjects and taps **Host a game**. Their screen shows a number.
-2. Everyone else chooses **Join** and taps the game with that number.
+1. One person chooses **Host**, picks the subjects and taps **Host a game**. They can give the game a name, and
+   tap its coin to choose a picture. If they don't, it goes by a number.
+2. Everyone else chooses **Join** and taps that game.
 3. The question appears on every phone. The first to buzz has five seconds to answer. If they're wrong, the others can buzz.
 
 Each phone times its own player, from when the question appears to when a finger touches the buzzer, so a slow
 connection doesn't cost you the point. A phone that loses its connection gets back in by itself, with its score.
 
-When someone buzzes, every phone turns their colour, says how close it was, and shows what they answered.
+When someone buzzes, every phone turns their colour, says how close it was, and shows what they answered. At the end there are
+awards for the fastest finger, the longest streak and a few others.
 
 ## Make it yours
 
@@ -54,7 +77,8 @@ When someone buzzes, every phone turns their colour, says how close it was, and 
 preview. It only changes that phone, so everyone in a game can have a look of their own. Whatever you choose stays easy to
 read; a test checks every combination.
 
-Vibration and sounds are in **Settings**. Quid also follows Android's "Remove animations" and touch-vibration settings.
+Vibration, sounds and the music that plays while you're thinking are in **Settings**. Quid makes every sound itself, so there are
+no recordings in it. With buzzers, only the host's phone plays the music. Quid also follows Android's "Remove animations" and touch-vibration settings.
 
 [PLAN.md](PLAN.md) says what comes next.
 
@@ -65,10 +89,12 @@ Vibration and sounds are in **Settings**. Quid also follows Android's "Remove an
   Kotlin's own open-source toolkits (`gradle/privacy.gradle.kts`).
 - The one other library is [sherpa-onnx](voice/README.md), which runs the voice on the phone. The build looks inside it and
   fails if its code uses any of the system's functions for opening a connection.
-- The microphone is only asked for when you turn on Hands-free, and is only on while Quid is waiting for you to speak. What it
-  hears is turned into words in the phone's memory and then dropped. It's never written to a file.
+- The microphone is only asked for when you turn on Hands-free. During a hands-free game it's on while Quid is asking you
+  something, so that you can talk over it, and while it waits for your answer. It's off the rest of the time, and as soon as Quid
+  isn't on the screen. What it hears is turned into words in the phone's memory and then dropped. It's never written to a file.
 - Games with buzzers go straight from phone to phone over Bluetooth, encrypted the same way as in Filex. What's announced
-  is only the game's number and a random one that's new for each game. The host's phone is told each player's name and which
+  is only the game's number, a random one that's new for each game, and the game's name and picture if the host chooses them. Anyone nearby
+  could read that. The host's phone is told each player's name and which
   questions they've seen, and forgets them when the game closes.
 - "Nearby devices" is only asked for when you host or join a game. Quid tells Android that it doesn't use it for location.
 - Coins catch the light as you tilt the phone. That comes from the gravity sensor, which needs no permission, and is only

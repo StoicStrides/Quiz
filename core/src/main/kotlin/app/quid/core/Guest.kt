@@ -34,6 +34,7 @@ class Guest(
     fun buzz(turn: Turn, reactionMs: Long) = send(Message.Buzz(turn, reactionMs))
     fun answer(turn: Turn, reply: Reply) = send(Message.Answer(turn, reply))
     fun pass(turn: Turn) = send(Message.Pass(turn))
+    fun mark(turn: Turn, mark: Int) = send(Message.Mark(turn, mark))
 
     fun leave() {
         wire?.close()

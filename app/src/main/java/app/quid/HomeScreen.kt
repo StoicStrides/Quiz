@@ -64,6 +64,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import app.quid.core.Mini
 import app.quid.core.Category
 import app.quid.core.Form
 import app.quid.core.Host
@@ -112,7 +118,19 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
         if (choices.way == Way.SOLO) Box(Modifier.padding(top = 10.dp)) { HandsFree(choices.aloud, onAloud) }
         if (choices.way != Way.SOLO) {
             Heading("Your name")
-            NameField(choices.name) { onChoose(choices.copy(name = it)) }
+            Field(choices.name, "Your name", { it.take(Host.MAX_NAME) }) { onChoose(choices.copy(name = it)) }
+        }
+        if (choices.way == Way.HOST) {
+            Heading("Name of the game")
+            var picking by remember { mutableStateOf(false) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Change the picture") { Feel.tap(); picking = true }.semantics { contentDescription = "The game’s picture" },
+                ) { GameCoin(null, choices.picture, 64.dp) }
+                Box(Modifier.weight(1f)) { Field(choices.title, "Name of the game", Host::title, "Leave empty to use a number") { onChoose(choices.copy(title = it)) } }
+            }
+            if (picking) PicturePicker(choices.picture, { picking = false }) { onChoose(choices.copy(picture = it)); picking = false }
+            Text("Tap the coin to change its picture. Anyone nearby can see these.", Modifier.padding(top = 8.dp), color = tone.soft)
         }
         if (choices.way == Way.JOIN) {
             Text(
@@ -121,6 +139,18 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
             )
             return@PaperPage
         }
+        val stacked = LocalDensity.current.fontScale > 1.3f
+        Heading("Ways to answer")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (some in Form.entries.chunked(if (stacked) 2 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (form in some) {
+                    val on = form in choices.forms
+                    val can = !(form == Form.PAIRS && choices.handsFree)
+                    Tile(form.title, on && can, can, Modifier.weight(1f), { line, fill -> FormPicture(form, line, fill, Modifier.size(52.dp, 36.dp)) }) { onChoose(choices.copy(forms = if (on) choices.forms - form else choices.forms + form)) }
+                }
+            }
+        }
+        if (choices.handsFree) Text("Pairs needs the screen, so it’s left out while you’re hands-free.", Modifier.padding(top = 10.dp), color = tone.soft)
         val all = choices.categories.size == Category.entries.size
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
             Heading("Subjects", Modifier.alignByBaseline())
@@ -140,7 +170,6 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
             }
         }
         Heading("Level")
-        val stacked = LocalDensity.current.fontScale > 1.3f
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (some in Level.entries.chunked(if (stacked) 1 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (level in some) {
@@ -151,21 +180,28 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                 }
             }
         }
-        Heading("Ways to answer")
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (some in Form.entries.chunked(if (stacked) 2 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (form in some) {
-                    val on = form in choices.forms
-                    val can = !(form == Form.PAIRS && choices.handsFree)
-                    Method(form, on && can, can, Modifier.weight(1f)) { onChoose(choices.copy(forms = if (on) choices.forms - form else choices.forms + form)) }
-                }
-            }
-        }
-        if (choices.handsFree) Text("Pairs needs the screen, so it’s left out while you’re hands-free.", Modifier.padding(top = 10.dp), color = tone.soft)
         Heading("Questions")
         OneOf(listOf(10, 20, 30).map { it to "$it" }, choices.count) { onChoose(choices.copy(count = it)) }
         Heading("Seconds for each")
         OneOf(listOf(10 to "10", 20 to "20", 30 to "30", 0 to "None"), choices.seconds) { onChoose(choices.copy(seconds = it)) }
+        Heading("Mini-games")
+        Text(
+            when {
+                choices.playableMinis.isEmpty() && choices.handsFree && choices.minis.isNotEmpty() -> "Only “Which comes first?” can be played hands-free."
+                choices.minis.isEmpty() -> "None. Tap any that you’d like between rounds."
+                else -> "One after every five questions, for bonus points. The last question is worth double."
+            },
+            Modifier.padding(bottom = 10.dp), color = tone.soft,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (some in Mini.entries.chunked(if (stacked) 2 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (mini in some) {
+                    val on = mini in choices.minis
+                    val can = !choices.handsFree || mini == Mini.FIRST
+                    Tile(mini.title.removeSuffix("?"), on && can, can, Modifier.weight(1f), { line, fill -> MiniPicture(mini, line, fill, Modifier.size(52.dp, 36.dp)) }) { onChoose(choices.copy(minis = if (on) choices.minis - mini else choices.minis + mini)) }
+                }
+            }
+        }
     }
 }
 
@@ -245,18 +281,19 @@ private fun Ways(chosen: Way, onChoose: (Way) -> Unit) {
 }
 
 @Composable
-private fun NameField(name: String, onName: (String) -> Unit) {
+private fun Field(now: String, about: String, tidy: (String) -> String, empty: String = "", onText: (String) -> Unit) {
     val tone = LocalTone.current
-    var text by rememberSaveable { mutableStateOf(name) }
+    var text by rememberSaveable { mutableStateOf(now) }
     val focus = LocalFocusManager.current
+    val style = MaterialTheme.typography.bodyLarge.copy(color = tone.ink, fontSize = 20.sp, fontWeight = FontWeight.W700)
     BasicTextField(
-        text, { text = it.take(Host.MAX_NAME); onName(text) },
+        text, { text = tidy(it); onText(text) },
         Modifier.fillMaxWidth().clip(Corner).background(tone.slab).border(2.dp, tone.ink.copy(alpha = 0.35f), Corner).padding(horizontal = 16.dp, vertical = 14.dp)
-            .semantics { contentDescription = "Your name" },
-        singleLine = true, cursorBrush = SolidColor(tone.ink),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = tone.ink, fontSize = 20.sp, fontWeight = FontWeight.W700),
+            .semantics { contentDescription = about },
+        singleLine = true, cursorBrush = SolidColor(tone.ink), textStyle = style,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions { focus.clearFocus() },
+        decorationBox = { field -> Box { if (text.isEmpty()) Text(empty, style = style.copy(color = tone.ink.copy(alpha = 0.55f), fontWeight = FontWeight.W400)); field() } },
     )
 }
 
@@ -316,9 +353,9 @@ private fun Hardness(level: Level, on: Boolean, modifier: Modifier, onToggle: ()
     }
 }
 
-/** A way of answering, with a picture of it. */
+/** A way of answering or a mini-game, with a [picture] of it that's drawn in two colours. */
 @Composable
-private fun Method(form: Form, on: Boolean, enabled: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+private fun Tile(title: String, on: Boolean, enabled: Boolean, modifier: Modifier, picture: @Composable (Color, Color) -> Unit, onToggle: () -> Unit) {
     val tone = LocalTone.current
     val press = rememberPress(1f)
     val line = if (on) tone.back else tone.ink.copy(alpha = if (enabled) 1f else 0.45f)
@@ -327,11 +364,31 @@ private fun Method(form: Form, on: Boolean, enabled: Boolean, modifier: Modifier
         SolidColor(if (on) tone.ink else tone.slab), if (on || !enabled) Color.Transparent else tone.lip(tone.slab), press, deep = 4.dp, down = on || !enabled,
     ) {
         Column(Modifier.heightIn(min = 92.dp).padding(horizontal = 4.dp, vertical = 9.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-            FormPicture(form, line, if (on) tone.coin().face else line, Modifier.size(52.dp, 36.dp))
-            Text(form.title, color = line, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center)
+            picture(line, if (on) tone.coin().face else line)
+            Text(title, color = line, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center)
         }
     }
 }
+
+/** Every picture that a game's coin can have. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PicturePicker(chosen: Int, onClose: () -> Unit, onChoose: (Int) -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text("Picture") },
+    text = {
+        FlowRow(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
+            for (picture in 0..Category.entries.size + PICTURES.size) {
+                val name = if (picture == 0) "Its number" else Category.entries.getOrNull(picture - 1)?.title ?: PICTURES[picture - 1 - Category.entries.size]
+                Box(
+                    Modifier.clip(CircleShape).background(if (picture == chosen) LocalTone.current.ink.copy(alpha = 0.3f) else Color.Transparent)
+                        .selectable(picture == chosen, role = Role.RadioButton) { Feel.toggle(true); onChoose(picture) }.semantics { contentDescription = name },
+                ) { GameCoin(47.takeIf { picture == 0 }, picture, 58.dp, spin = false) }
+            }
+        }
+    },
+    confirmButton = { QuietButton("Close", onClick = onClose) },
+)
 
 /** Turns on the voice. */
 @Composable
@@ -396,11 +453,14 @@ fun AboutScreen(
         Heading("Vibration")
         OneOf(listOf(0 to "Off", 1 to "Light", 2 to "Full"), choices.vibration) { onChoose(choices.copy(vibration = it)); Feel.right() }
         Turn("Sounds", "Not while your phone is on silent or vibrate.", choices.sounds) { onChoose(choices.copy(sounds = it)) }
+        Turn("Thinking music", "A tune while the clock runs. With buzzers, only the host’s phone plays it.", choices.music && choices.sounds) { onChoose(choices.copy(music = it, sounds = it || choices.sounds)) }
 
         Heading("Quid’s voice")
         OneOf(Speaker.entries.map { it to it.title }, choices.speaker) { onChoose(choices.copy(speaker = it)); onHear() }
         Heading("How quickly it speaks")
         OneOf(Pace.entries.map { it to it.title }, choices.pace) { onChoose(choices.copy(pace = it)); onHear() }
+
+        Turn("Answer over the top", "Start talking and it stops to listen. The microphone is on while it’s reading.", choices.cutIn) { onChoose(choices.copy(cutIn = it)) }
 
         Heading("What you’ve seen")
         Text("There are ${total.grouped()} questions. Quid notes which ones this phone has shown, so they don’t come back until you’ve been through the rest.", color = tone.soft)
@@ -424,8 +484,8 @@ fun AboutScreen(
         Text(
             "Quid doesn’t have Android’s internet permission, so it can’t go online. In a game with buzzers, the phones connect straight " +
                 "to each other over Bluetooth, encrypted. The host’s phone is told your name and which questions you’ve seen, so that " +
-                "nobody gets a repeat, and forgets them when the game closes. When you play hands-free, this phone turns what it hears " +
-                "into words by itself. The sound is never saved, and the microphone is off whenever Quid isn’t waiting for you to speak.",
+                "nobody gets a repeat, and forgets them when the game closes. The game’s name and picture can be seen by any phone nearby. When you play hands-free, this phone turns what it hears " +
+                "into words by itself. The sound is never saved. The microphone is on while it’s asking you something and waiting for the answer, and off outside the game.",
             color = tone.soft,
         )
 
@@ -436,7 +496,7 @@ fun AboutScreen(
                 "reworded and corrected for Quid, and are shared the same way at github.com/StoicStrides/Quiz. Others were made from " +
                 "GeoNames (CC BY 4.0), Pantheon, OurAirports, TidyTuesday, Periodic-Table-JSON, corpora and WordNet 3.1, " +
                 "copyright Princeton University. Film questions use data from TMDB, which hasn’t endorsed or certified Quid. " +
-                "Quid speaks with Kokoro by hexgrad. It listens with a Zipformer model from the k2 project, Parakeet by NVIDIA (CC BY 4.0) and Silero VAD. " +
+                "Quid speaks with Supertonic by Supertone (OpenRAIL-M licence). It listens with a Zipformer model from the k2 project, Parakeet by NVIDIA (CC BY 4.0) and Silero VAD. " +
                 "They all run on this phone, in sherpa-onnx. The typeface is Gabarito by The Gabarito Project Authors, under the SIL Open Font License 1.1.",
             color = tone.soft,
         )

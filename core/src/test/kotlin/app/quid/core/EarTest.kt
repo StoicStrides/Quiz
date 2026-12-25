@@ -77,6 +77,7 @@ class EarTest {
         assertEquals(right, hear(kings, "TWO THEN FOUR THEN ONE AND THEN THREE", ""))
         assertEquals(right, hear(kings, "I THINK IT'S TWO FOUR ONE AND THREE", ""))
         assertEquals(right, hear(kings, "", "Henry the Fifth, then Elizabeth the First, Charles the Second and George the First"))
+        assertEquals(Heard.Perhaps(Reply.Places(listOf(2, 1, 0, 3)), "three, two, one, four"), hear(kings, "THREE TWO AND FOUR", ""))
         for (said in listOf("ooh I think that was Charles Dickens wasn't it", "Dickens, I reckon", "Hardy. No, Dickens", "is it Austen or Dickens", "that's the bloke who wrote Oliver Twist, Dickens"))
             assertTrue(said, (hear(typed("Charles Dickens"), said.uppercase(), said) as? Heard.Answer)?.let { typed("Charles Dickens").isRight(it.reply) } == true)
         for (said in listOf("it's not Dickens, it's Jane Austen", "Dickens, no, Jane Austen")) assertFalse(said, (hear(typed("Charles Dickens"), said.uppercase(), said) as? Heard.Answer)?.let { typed("Charles Dickens").isRight(it.reply) } == true)

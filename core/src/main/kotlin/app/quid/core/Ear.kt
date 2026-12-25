@@ -130,8 +130,18 @@ object Ear {
         Form.ORDER -> gists.firstNotNullOfOrNull { line -> places(line.split(' ').mapNotNull { numbers[it] }, asked) ?: places(line.split(' ').mapNotNull { counted[it] }, asked) }
             // By name is just as good as by number.
             ?: written.firstNotNullOfOrNull { line -> places(mentions(line, asked.options).map { it.option }, asked) }
+            ?: gists.firstNotNullOfOrNull { allButOne(it, asked) }
         Form.TYPE -> typed(written, gists, asked)
         Form.PAIRS -> null
+    }
+
+    /** "Three, two, something, four" can only be one thing, but it's worth asking. */
+    private fun allButOne(line: String, asked: Asked): Heard? {
+        val said = line.split(' ').map { counted[it] ?: numbers[it] }
+        val known = said.filterNotNull()
+        if (said.size != asked.options.size || known.size != said.size - 1 || known.toSet().size != known.size) return null
+        val places = said.map { it ?: (asked.options.indices - known.toSet()).single() }
+        return Heard.Perhaps(Reply.Places(places), places.joinToString(", ") { Numbers.say("${it + 1}") })
     }
 
     private fun places(those: List<Int>, asked: Asked): Heard? = those.takeIf { it.sorted() == asked.options.indices.toList() }?.let { Heard.Answer(Reply.Places(it)) }

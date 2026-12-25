@@ -72,7 +72,9 @@ class Booth(private val sockets: Sockets) : Air {
     /** The last second or so, so that nobody's first word is lost. */
     private val ring = ArrayDeque<FloatArray>()
     private var listener: Channel<FloatArray>? = null
-    private var opening = emptyList<FloatArray>()
+    /** What was said just before anybody asked to listen, and since. */
+    private val opening = ArrayDeque<FloatArray>()
+    private var keeping = false
 
     // Making sure that it's somebody else.
     private var checking = -1
@@ -92,7 +94,7 @@ class Booth(private val sockets: Sockets) : Air {
     override suspend fun play(sound: FloatArray, over: Boolean, onPart: (Float) -> Unit): Boolean {
         if (sound.isEmpty()) return false
         val mine = Playing(sound, slower(sound), over, onPart)
-        synchronized(lock) { playing = mine; aim = 1f; gain = 1f; checking = -1; wait = 12; echo.starting() }
+        synchronized(lock) { playing = mine; keeping = false; opening.clear(); aim = 1f; gain = 1f; checking = -1; wait = 12; echo.starting() }
         start()
         try {
             return mine.done.await()
@@ -103,7 +105,7 @@ class Booth(private val sockets: Sockets) : Air {
 
     override suspend fun listen(onBlock: (FloatArray) -> Boolean) {
         val channel = Channel<FloatArray>(Channel.UNLIMITED)
-        val first = synchronized(lock) { listener = channel; opening.also { opening = emptyList() } }
+        val first = synchronized(lock) { listener = channel; keeping = false; opening.toList().also { opening.clear() } }
         start()
         try {
             var half: FloatArray? = null
@@ -131,7 +133,7 @@ class Booth(private val sockets: Sockets) : Air {
     private fun start(): Unit = synchronized(lock) {
         usedAt = now()
         if (running) return
-        sent.clear(); ring.clear()
+        sent.clear(); ring.clear(); opening.clear(); keeping = false
         running = sockets.open()
         if (!running) {
             // Something else has the microphone or the speaker. Whoever's waiting shouldn't wait for ever.
@@ -195,6 +197,7 @@ class Booth(private val sockets: Sockets) : Air {
             ring += clean
             if (ring.size > 64) ring.removeFirst()
             listener?.trySend(clean)
+            if (keeping) { opening += clean; if (opening.size > 300) opening.removeFirst() }
             val p = playing
             if (p != null) watch(p, clean, mic)
             told = p?.let { it to ((it.at - lag()).toFloat() * OUT / it.sound.size).coerceIn(0f, 1f) }
@@ -239,7 +242,12 @@ class Booth(private val sockets: Sockets) : Air {
     }
 
     /** Puts the last few blocks aside for whoever listens next. */
-    private fun keep(blocks: Int) { opening = ring.takeLast(blocks) }
+    private fun keep(blocks: Int) {
+        opening.clear()
+        opening += ring.takeLast(blocks)
+        // It takes a moment to start listening, and they don't stop talking for that.
+        keeping = true
+    }
 
     companion object {
         const val OUT = 384

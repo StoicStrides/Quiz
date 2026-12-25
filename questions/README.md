@@ -8,15 +8,13 @@
 | `checked.tsv` | About 500 from OpenTriviaQA, some reworded | The same |
 | `levels.tsv` | How hard the last three are | |
 | `sets.tsv` | About 810 to put in order and 870 to pair up | Made from facts in the other files, so they're as reliable as those are |
-| `spoken.tsv.gz` | How to say every question and answer, made by `speak.py` | 220 read aloud and written down again by a speech model. Nearly all of the differences were short names on their own |
+| `speak.py` | How to say names and numbers that aren't said the way they're written | |
 
 `build.py` also decides which questions can be asked in which ways. The last column of `made.tsv` says whether one works as
 true or false (`f`), typed (`t`) or on a slider (`y`). Something can only be typed if there's one short name for it, and
 answers that are spelt nearly the same as another real one (Iran and Iraq) have to be spelt properly.
 
-After changing any words, run `python3 questions/speak.py app/src/main/assets` so that they can be read aloud. It needs `misaki`,
-`phonemizer` and `espeakng-loader` from pip. Quid leaves out anything it can't say when it's hands-free. Names that come out
-wrong can be spelt as they sound in `SAY`, near the top of `speak.py`.
+If Quid says a name wrongly when it's hands-free, spell it the way it sounds in `SAY`, near the top of `speak.py`.
 
 ## How the ones in made.tsv were made
 

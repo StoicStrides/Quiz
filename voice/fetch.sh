@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 FROM=https://github.com/k2-fsa/sherpa-onnx/releases/download
 TO=app/src/release/assets/voice
 KEEP=${QUID_DOWNLOADS:-voice/downloads}
+rm -rf "$TO"
 mkdir -p "$TO" app/libs "$KEEP"
 
 get() { # a path on the release page, and its SHA-256
@@ -27,8 +28,8 @@ unpack() { # pairs: a file inside the archive, and what to call it
 get v2.0.4/sherpa-onnx-2.0.4.aar 1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc
 cp "$file" app/libs/sherpa-onnx.aar
 
-get tts-models/kokoro-multi-lang-v1_0.tar.bz2 60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4
-unpack model.onnx=voice.onnx voices.bin=voices.bin tokens.txt=voice-tokens.txt
+get tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2 82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427
+unpack duration_predictor.int8.onnx=voice-timing.onnx text_encoder.int8.onnx=voice-reader.onnx vector_estimator.int8.onnx=voice.onnx vocoder.int8.onnx=voice-sound.onnx tts.json=voice-settings.json unicode_indexer.bin=voice-letters.bin voice.bin=voice-speakers.bin
 
 get asr-models/sherpa-onnx-zipformer-gigaspeech-2023-12-12.tar.bz2 d1270062bd1ad0f2a18023006a3589f43f4edb43e73ec9f3070d8a2dde0d9286
 unpack encoder-epoch-30-avg-1.int8.onnx=first-encoder.onnx decoder-epoch-30-avg-1.onnx=first-decoder.onnx joiner-epoch-30-avg-1.int8.onnx=first-joiner.onnx tokens.txt=first-tokens.txt

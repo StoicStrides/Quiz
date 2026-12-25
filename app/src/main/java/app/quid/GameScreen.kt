@@ -62,14 +62,16 @@ fun GameScreen(game: Game, removed: Boolean, onMove: (Move) -> Unit, onRemove: (
         headline = shown?.let(::verdict), mine = shown?.let { it.winner != null },
         form = asked.form, matches = asked.matches, claim = asked.claim, range = asked.range, given = shown?.picks?.get(QuidModel.ME),
         places = if (shown != null) asked.places else emptyList(), answer = if (shown != null) asked.question.answer else null, number = asked.question.answer.all { it.isDigit() },
-        reading = reading, aloud = voice != null,
+        reading = reading, aloud = voice != null, worth = game.worth(game.index), streak = game.streak(QuidModel.ME),
+        note = if (shown?.winner != null && game.streak(QuidModel.ME) >= 3) "${game.streak(QuidModel.ME)} in a row" else null,
+        tune = if (shown == null && voice == null) hurry(game.leftMs, game.timeMs) else null,
     )
     BoardScreen(board, { Feel.tap(); onMove(Move.Answer(QuidModel.ME, it)) }) {
         voice?.invoke()
         // As tall as it is with Next in it, so that the answers never move under your finger.
         Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 66.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             if (shown == null) {
-                QuietButton("Pass", Modifier.weight(1f)) { onMove(Move.Pass(QuidModel.ME)) }
+                QuietButton("Pass", Modifier.weight(1f)) { Feel.pass(); onMove(Move.Pass(QuidModel.ME)) }
             } else {
                 RemoveButton(removed, onRemove)
                 BigButton(if (game.index == game.questions.lastIndex) "See your score" else "Next", Modifier.weight(1f).arrive(game.index)) { onMove(Move.Next) }
@@ -125,7 +127,12 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit, voice: (@Co
     val score = game.score(QuidModel.ME)
     // The questions go by one at a time, and the score climbs with them.
     var counted by remember(game) { mutableIntStateOf(if (Motion.reduced) game.results.size else 0) }
-    val climb = game.results.take(counted).count { it.winner != null }
+    val extras = game.breaks.isNotEmpty() || game.grand
+    val all = game.results.size
+    val bonus = game.bonus[QuidModel.ME] ?: 0
+    val right = game.results.count { it.winner != null }
+    // Then the bonus points go on at the end.
+    val climb = (0 until counted).sumOf { if (game.results[it].winner != null) game.worth(it) else 0 } + if (counted == all) bonus else 0
     val bump = remember { Animatable(1f) }
     val coins = remember { Coins() }
     var middle by remember { mutableIntStateOf(0) }
@@ -140,8 +147,8 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit, voice: (@Co
             delay(1_400L / game.results.size.coerceIn(8, 30))
         }
         bump.animateTo(1f, Motion.spring(0.35f, 300f))
-        Feel.finish()
-        coins.from(Offset(middle.toFloat(), middle.toFloat() * 1.1f), count = 34 * score / game.results.size)
+        Feel.finish(won = right * 2 >= all)
+        coins.from(Offset(middle.toFloat(), middle.toFloat() * 1.1f), count = 34 * right / all)
     }
     CoinShower(coins) {
         PaperPage(
@@ -155,7 +162,7 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit, voice: (@Co
             Row(
                 Modifier.onGloballyPositioned { middle = it.boundsInRoot().center.x.toInt() }.clearAndSetSemantics {
                     heading()
-                    contentDescription = "$score out of ${game.results.size}"
+                    contentDescription = if (extras) "$score points" else "$score out of ${game.results.size}"
                 },
                 Arrangement.spacedBy(10.dp),
             ) {
@@ -163,9 +170,13 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit, voice: (@Co
                     "$climb", Modifier.alignByBaseline().graphicsLayer { scaleX = bump.value; scaleY = bump.value },
                     fontSize = 112.sp, lineHeight = 112.sp, fontWeight = FontWeight.W900, letterSpacing = (-5).sp,
                 )
-                Text("out of ${game.results.size}", Modifier.alignByBaseline(), color = tone.soft, fontSize = 24.sp, fontWeight = FontWeight.W700)
+                Text(if (extras) (if (score == 1) "point" else "points") else "out of ${game.results.size}", Modifier.alignByBaseline(), color = tone.soft, fontSize = 24.sp, fontWeight = FontWeight.W700)
             }
-            Pile(climb, game.results.size)
+            if (extras) Text(
+                listOfNotNull("$right of $all right", if (bonus > 0) "$bonus from mini-games" else null, game.bestStreak(QuidModel.ME).takeIf { it >= 3 }?.let { "best run of $it" }).joinToString(", "),
+                Modifier.padding(bottom = 6.dp), color = tone.soft, fontWeight = FontWeight.W700,
+            )
+            Pile(climb.coerceAtMost(30), game.results.size)
             // One block for each question, in its subject's colour and hollow if you missed it.
             Row(Modifier.fillMaxWidth().padding(top = 6.dp).clearAndSetSemantics { }, Arrangement.spacedBy(4.dp)) {
                 game.results.forEachIndexed { i, result ->

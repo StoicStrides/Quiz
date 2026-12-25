@@ -11,6 +11,12 @@ import app.quid.core.Form
 import app.quid.core.Game
 import app.quid.core.Heard
 import app.quid.core.Move
+import app.quid.core.Bonus
+import app.quid.core.Category
+import app.quid.core.Duel
+import app.quid.core.Level
+import app.quid.core.Question
+import app.quid.core.Rest
 import app.quid.core.Reply
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,10 +43,10 @@ sealed interface Said {
  * over: it stops to listen, and picks up where it left off if that wasn't an answer.
  *
  * Call [turn] with the game as it stands, and do what it returns. It should be cancelled and called again whenever a
- * question opens or closes, so that a touch always wins. [said] gives the sounds of a text.
+ * question opens or closes, so that a touch always wins. [aloud] gives the way a text is said, if that isn't how it's written.
  */
 class Quizmaster(
-    private val speech: Speech, private val air: Air, private val said: (String) -> String?,
+    private val speech: Speech, private val air: Air, private val aloud: (String) -> String = { it },
     private val making: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val hearing: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
 ) {
@@ -62,7 +68,7 @@ class Quizmaster(
     /** Whether anybody still needs the voice. It can be asked for again before it has finished being put away. */
     @Volatile private var wanted = false
 
-    var speaker = Speaker.EMMA
+    var speaker = Speaker.MAX
     var pace = Pace.NORMAL
     var cutIn = true
 
@@ -91,23 +97,19 @@ class Quizmaster(
     private fun list(before: String?, those: List<String>, last: String, end: String) =
         Line(listOfNotNull(before?.let { Piece(it) }) + those.mapIndexed { i, s -> Piece(s, if (i == those.lastIndex) end else if (i == those.lastIndex - 1 && last.isNotEmpty()) ", $last " else ", ", i) })
 
-    private fun spoken(line: Line): Spoken {
-        val words = StringBuilder()
-        val sounds = StringBuilder()
+    private fun words(line: Line): String {
+        val out = StringBuilder()
         for ((i, p) in line.pieces.withIndex()) {
-            val s = said(p.text) ?: continue
-            val inside = i < line.pieces.lastIndex
+            val text = aloud(p.text)
             // A full stop in the middle of a sentence would have it stop.
-            words.append(if (inside && p.after != " ") p.text.trimEnd('.') else p.text).append(p.after)
-            sounds.append(if (inside) s.trimEnd('.') else s).append(p.after.replace(" or ", " ɔː ").replace(" and ", " ænd "))
+            out.append(if (i < line.pieces.lastIndex && p.after != " ") text.trimEnd('.') else text).append(p.after)
         }
-        fun ended(s: String) = s.trim().let { if (it.isNotEmpty() && it.last() !in ".?!") "$it." else it }
-        return Spoken(ended(words.toString()), ended(sounds.toString()))
+        return out.trim().toString().let { if (it.isNotEmpty() && it.last() !in ".?!") "$it." else it }
     }
 
     // --- Making speech before it's needed ---
 
-    private class Take(val line: Spoken, val speaker: Speaker, val pace: Pace) {
+    private class Take(val words: String, val speaker: Speaker, val pace: Pace) {
         val sound = CompletableDeferred<FloatArray>()
     }
 
@@ -116,8 +118,8 @@ class Quizmaster(
     private var maker: Job? = null
 
     private fun take(line: Line): Take {
-        val spoken = spoken(line)
-        return takes.getOrPut("$speaker $pace ${spoken.words} ${spoken.sounds}") { Take(spoken, speaker, pace) }
+        val words = words(line)
+        return takes.getOrPut("$speaker $pace $words") { Take(words, speaker, pace) }
     }
 
     /** Makes [lines] next, in this order, and forgets anything else that was going to be made. */
@@ -131,7 +133,7 @@ class Quizmaster(
                 val next = synchronized(takes) {
                     queue.firstOrNull { !it.sound.isCompleted }.also { found -> queue = queue.filter { it !== found }; if (found == null) maker = null }
                 } ?: break
-                next.sound.complete(runCatching { if (next.line.sounds.isEmpty()) FloatArray(0) else speech.say(next.line, next.speaker, next.pace) }.getOrDefault(FloatArray(0)))
+                next.sound.complete(runCatching { if (next.words.isEmpty()) FloatArray(0) else speech.say(next.words, next.speaker, next.pace) }.getOrDefault(FloatArray(0)))
             }
         }
     }
@@ -213,7 +215,8 @@ class Quizmaster(
             Form.CHOICE -> listOf(question, list(if (then) "Was it" else "Is it", asked.options, "or", "?"))
             // These need numbers, because the names can be long to say in a row.
             Form.ORDER -> listOf(question) + asked.options.mapIndexed { i, option -> Line(listOf(Piece(NUMBERS[i], ", ", i), Piece(option, ".", i))) } + line("What’s the right order?")
-            Form.TRUTH -> listOf(question, Line(listOf(Piece(asked.claim!!, "."))), line("True or false?"))
+            // Not on its own, because the voice mumbles anything as short as "1989".
+            Form.TRUTH -> listOf(question, Line(listOf(Piece(if (then) "Was it" else "Is it"), Piece(asked.claim!!, "? "), Piece("True or false?"))))
             else -> listOf(question)
         }
     }
@@ -237,18 +240,19 @@ class Quizmaster(
         }
     }
 
-    private fun after(game: Game): List<Line> = game.questions.getOrNull(game.index + 1)?.let(::script).orEmpty()
+    private fun after(game: Game): List<Line> = game.breaks[game.index + 1]?.let { break_(it) } ?: game.questions.getOrNull(game.index + 1)?.let(::script).orEmpty()
 
     suspend fun turn(game: Game): Said? {
         // What was heard stays up beside the verdict, so you can tell a wrong answer from a wrong hearing.
         if (game.shown == null || game.over) heard = null
         if (talk == Talk.LOADING) {
             // The first words are being made while the listeners load.
-            if (!game.over && game.shown == null) plan(opening(game) + script(game.asked))
+            if (!game.over && game.shown == null && game.rest == null) plan(opening(game) + script(game.asked))
             withContext(hearing) { speech.prepare() }
         }
         return when {
             game.over -> finish(game)
+            game.rest != null -> game.rest!!.let { rest -> if (rest.points == null) bonus(rest.bonus) else medal(rest) }
             game.shown == null -> ask(game)
             else -> tell(game)
         }
@@ -256,7 +260,7 @@ class Quizmaster(
 
     private fun opening(game: Game): List<Line> = when (game.index) {
         0 -> listOf(line("Here’s the first question."))
-        game.questions.lastIndex -> listOf(line("Last question."))
+        game.questions.lastIndex -> listOf(line(if (game.grand) "Last question, and it’s for double points." else "Last question."))
         else -> emptyList()
     }
 
@@ -276,7 +280,7 @@ class Quizmaster(
                 is Heard.Answer -> return answer(h.reply)
                 is Heard.Perhaps -> {
                     heard = h.saying
-                    if (said(h.saying) != null) say(listOf(Line(listOf(Piece("Did you say"), Piece(h.saying, "?"))))) else say("Is that your answer?")
+                    say(listOf(Line(listOf(Piece("Did you say"), Piece(h.saying, "?")))))
                     val sure = hear(asked, 8_000)
                     if (sure is Heard.Answer) return answer(sure.reply)
                     if (sure == Heard.Do(Command.YES)) return answer(h.reply)
@@ -303,7 +307,7 @@ class Quizmaster(
         return hear(null, 6_000).let { it == Heard.Do(Command.YES) || it == Heard.Do(Command.STOP) }
     }
 
-    private suspend fun score(game: Game) = say("Your score is", "${game.score(QuidModel.ME)}.", "so far.")
+    private suspend fun score(game: Game) = say("Your score is", "${game.score(QuidModel.ME)}", "so far.")
 
     private suspend fun tell(game: Game): Said {
         val result = game.shown!!
@@ -311,7 +315,8 @@ class Quizmaster(
         plan(lines + after(game))
         // After the chime.
         delay(350)
-        say(lines, then = after(game))
+        val run = game.streak(QuidModel.ME)
+        say(if (result.winner != null && run in listOf(3, 5, 7, 10)) lines + line("That’s $run in a row!") else lines, then = after(game))
         while (true) when (val h = hear(null, 2_000)) {
             is Heard.Do -> when (h.command) {
                 Command.REPEAT -> say(script(result.asked) + lines, over = true)
@@ -326,7 +331,10 @@ class Quizmaster(
     private suspend fun finish(game: Game): Said? {
         val score = game.score(QuidModel.ME)
         val of = game.results.size
-        val lines = listOf(if (score == of) line("You got every one of them!") else line("You got", "$score.", "out of", "$of."), line("Say again to play another, or stop."))
+        val lines = listOf(
+            if (game.grand) line("That’s the end. You finished with", if (score == 1) "1 point." else "$score points.") else if (score == of) line("You got every one of them!") else line("You got", "$score", "out of", "$of."),
+            line("Say again to play another, or stop."),
+        )
         plan(lines)
         // The score on the screen takes this long to count up.
         delay(2_300)
@@ -339,6 +347,65 @@ class Quizmaster(
             }
         }
         return null
+    }
+
+    // --- The bonus round ---
+
+    /** Which pair it's on, and which was chosen once it has been. */
+    var duel by mutableStateOf(0)
+        private set
+    var chosen by mutableStateOf<Int?>(null)
+        private set
+
+    private fun break_(bonus: Bonus) = listOf(line("Time for a bonus round! ${bonus.duels.size} quick pairs. Just tell me which comes first.")) + bonus.duels.first().let(::pair)
+    private fun pair(d: Duel) = listOf(line("${d.text}."), list("Which comes first,", listOf(d.a, d.b), "or", "?"))
+
+    private suspend fun bonus(bonus: Bonus): Said {
+        var right = 0
+        for ((i, d) in bonus.duels.withIndex()) {
+            duel = i
+            chosen = null
+            heard = null
+            // The same as a question with two answers, as far as listening goes.
+            val asked = Asked(Question("", Category.GENERAL, null, Level.EASY, d.text, if (d.first == 0) d.a else d.b, listOf(if (d.first == 0) d.b else d.a)), listOf(d.a, d.b))
+            val lines = (if (i == 0) break_(bonus).take(1) else emptyList()) + pair(d)
+            val next = bonus.duels.getOrNull(i + 1)?.let(::pair).orEmpty()
+            var from = 0
+            var goes = 0
+            while (chosen == null && goes < 3) {
+                val cut = if (from < lines.size) say(lines.drop(from), then = next, over = true)?.plus(from) else null
+                from = cut ?: lines.size
+                when (val h = hear(asked, if (cut == null) 9_000 else 2_500)) {
+                    is Heard.Answer -> chosen = (h.reply as Reply.Pick).option
+                    is Heard.Perhaps -> chosen = (h.reply as Reply.Pick).option
+                    is Heard.Do -> when (h.command) {
+                        Command.PASS -> break
+                        Command.REPEAT -> from = if (i == 0) 1 else 0
+                        Command.STOP -> if (sure()) return Said.Leave
+                        else -> {}
+                    }
+                    else -> if (cut == null) goes++
+                }
+            }
+            val good = chosen == d.first
+            if (good) right++
+            if (chosen == null) chosen = d.first
+            if (good) Feel.right(right) else Feel.wrong()
+            delay(300)
+            say(listOf(if (good) line(WELL[i % WELL.size]) else line("No, it was", if (d.first == 0) d.a else d.b)), then = next)
+        }
+        return Said.Play(Move.Mark(QuidModel.ME, right * 100))
+    }
+
+    private suspend fun medal(rest: Rest): Said {
+        val points = rest.points?.get(QuidModel.ME) ?: 0
+        val lines = listOf(line("You got", rest.bonus.say(rest.marks[QuidModel.ME] ?: 0) + ".", listOf("No medal this time, but good try.", "That’s a bronze, for one bonus point.", "That’s a silver, for two bonus points!", "That’s gold, for three bonus points!")[points]))
+        plan(lines)
+        // After the drum roll.
+        delay(Feel.ROLL_MS + 700)
+        say(lines)
+        hear(null, 1_500)
+        return Said.Play(Move.Next)
     }
 
     /** Lets somebody hear the voice they've chosen. */
@@ -365,18 +432,10 @@ class Quizmaster(
     /** Switches the microphone off at once, for when Quid isn't on the screen any more. */
     fun rest() = air.rest()
 
-    /** Every text that this can say about [asked], and at any other time. */
-    fun everything(asked: Asked): List<String> =
-        (script(asked) + verdict(asked, null, true, false) + verdict(asked, null, false, false) + verdict(asked, null, false, true) + verdict(asked, Reply.Words(""), false, false)).flatMap { l -> l.pieces.map { it.text } }
-
     companion object {
         private val PAST = Regex("\\b(did|was|were|had|wrote|sang|won|painted|composed|directed|invented|discovered|founded|released|played|became|came|starred|built|designed|led|ruled|died|born)\\b")
         private val NUMBERS = listOf("One.", "Two.", "Three.", "Four.")
-        val WELL = listOf("That’s right.", "Yes, that’s it.", "Correct.", "That’s spot on.", "You got it.", "Nice one, that’s right.", "Well done, that’s it.", "Exactly right.")
-        val MISSED = listOf("No, it’s", "Not this time. It’s", "Not quite. It’s", "Afraid not. It’s", "Good guess, but it’s")
-        val ASIDES = listOf(
-            "Here’s the first question.", "Last question.", "Did you say", "Is that your answer?", "Say it again?", "Sorry, I didn’t catch that.", "Stop the game?", "Your score is", "so far.",
-            "Near enough. It was", "You got every one of them!", "You got", "out of", "Say again to play another, or stop.", "Goodbye.", "Hello. This is how I sound.", "Is it", "Was it", "What’s the right order?",
-        ) + MISSED + WELL + (0..30).map { "$it." }
+        private val WELL = listOf("That’s right.", "Yes, that’s it.", "Correct.", "That’s spot on.", "You got it.", "Nice one, that’s right.", "Well done, that’s it.", "Exactly right.")
+        private val MISSED = listOf("No, it’s", "Not this time. It’s", "Not quite. It’s", "Afraid not. It’s", "Good guess, but it’s")
     }
 }

@@ -20,6 +20,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -105,7 +111,16 @@ data class Board(
     val reading: Int? = null,
     /** Answers can be spoken, so there's no need for the keyboard until it's asked for. */
     val aloud: Boolean = false,
+    /** How many points it's for. */
+    val worth: Int = 1,
+    /** How many this player has just got in a row. */
+    val streak: Int = 1,
+    /** How hurried the tune should be, from 0 to 1, or null for no tune. */
+    val tune: Float? = null,
 )
+
+/** How hurried the tune should be with [left] of [limit] to go. */
+fun hurry(left: Long?, limit: Long?): Float = if (left == null || limit == null) 0.12f else (1f - left / limit.toFloat()).coerceIn(0f, 1f)
 
 @Composable
 fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable ColumnScope.() -> Unit = {}, foot: @Composable ColumnScope.() -> Unit) {
@@ -125,10 +140,20 @@ fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable Colu
     LaunchedEffect(board.key, board.hurry) { if (board.hurry) scroll.animateScrollTo(scroll.maxValue) }
     LaunchedEffect(board.key, board.mine) {
         when (board.mine) {
-            true -> { Feel.right(); (spots.getOrNull(board.marks.indexOf(Mark.RIGHT)) ?: spots[7])?.let { coins.from(it) } }
+            true -> { Feel.right(board.streak); (spots.getOrNull(board.marks.indexOf(Mark.RIGHT)) ?: spots[7])?.let { coins.from(it) } }
             false -> Feel.wrong()
             null -> {}
         }
+    }
+
+    val playing = board.tune != null
+    LaunchedEffect(playing) { if (playing) Music.start() else Music.stop() }
+    SideEffect { board.tune?.let { Music.hurry = it } }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) Music.stop() }
+        owner.lifecycle.addObserver(watch)
+        onDispose { owner.lifecycle.removeObserver(watch); Music.stop() }
     }
 
     val ground = if (board.wash != null) tone.wash(subject) else tone.ground(subject)
@@ -195,7 +220,10 @@ fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable Colu
                             Text(board.level.title, fontSize = 15.sp, lineHeight = 18.sp)
                         }
                     }
-                    Text(board.place, fontWeight = FontWeight.W700)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (board.worth > 1) Text("Double points", Modifier.arrive(board.key).clip(Corner).background(tone.coin().face).padding(horizontal = 10.dp, vertical = 5.dp), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.W900)
+                        Text(board.place, fontWeight = FontWeight.W700)
+                    }
                 }
                 strip()
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 34.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

@@ -23,6 +23,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -33,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -66,11 +69,11 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
     val game = model.game
     val view = party.view
     val scene = when {
-        game != null -> Scene(if (game.over) "score" else "game", game)
+        game != null -> Scene(if (game.over) "score" else if (game.rest != null) "mini" else "game", game)
         party.step == Step.LOOKING || party.step == Step.JOINING -> Scene("looking")
         party.step == Step.ENDED -> Scene("ended")
         party.step != Step.OFF && view != null -> Scene(
-            when (view.stage) { Stage.LOBBY -> "lobby"; Stage.OVER -> "table"; else -> "party" }, view = view,
+            when (view.stage) { Stage.LOBBY -> "lobby"; Stage.OVER -> "table"; Stage.BONUS, Stage.MARKED -> "partymini"; else -> "party" }, view = view,
         )
         styling -> Scene("look")
         about -> Scene("settings")
@@ -78,7 +81,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
     }
     val choices = model.choices
     val nearby = rememberAllowed(NEARBY, "Quid needs to find the other phones", "Allow “Nearby devices” in Quid’s permissions. It’s only used to connect the players’ phones to each other.", bluetooth = true) {
-        if (choices.way == Way.HOST) party.host(choices.name, model.seen) else party.look(choices.name) { model.seen }
+        if (choices.way == Way.HOST) party.host(choices.name, choices.title, choices.picture, model.seen) else party.look(choices.name) { model.seen }
     }
 
     val begin = { Feel.begin(); model.start() }
@@ -94,7 +97,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
     }
 
     // Reading aloud doesn't use up your time, and nor does working out what you said.
-    if (game != null && !game.over) Clock(running = game.limitMs != null && game.shown == null && !leaving && master?.waiting != false, question = game.index, onWait = { model.play(Move.Wait(it)) })
+    if (game != null && !game.over) Clock(running = game.rest == null && game.limitMs != null && game.shown == null && !leaving && master?.waiting != false, question = game.index, onWait = { model.play(Move.Wait(it)) })
     // Every phone notes what it has shown, whoever is hosting.
     LaunchedEffect(view?.id, view?.turn?.game) { view?.id?.takeIf { it.isNotEmpty() }?.let(model::saw) }
 
@@ -103,7 +106,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
         "look" -> BackHandler { styling = false }
         "settings" -> BackHandler { about = false; model.quiet() }
         "score" -> BackHandler { model.leave() }
-        "game", "party", "lobby", "table" -> BackHandler { leaving = true }
+        "game", "party", "lobby", "table", "mini", "partymini" -> BackHandler { leaving = true }
         else -> BackHandler { party.leave() }
     }
 
@@ -118,9 +121,21 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
             "game" -> now.game!!.let { g ->
                 GameScreen(
                     g, g.asked.question.id in model.removed, model::play, { model.setRemoved(g.asked.question.id, it) }, master?.reading,
-                    master?.let { m -> { VoiceBar(m.talk, { m.level }, m.heard, answered = g.shown != null) } },
+                    master?.let { m -> { VoiceBar(m.talk, { m.level }, m.heard, answered = g.shown != null, cutIn = m.cutIn) } },
                 )
             }
+            "mini" -> now.game!!.let { g ->
+                // It's still on the screen for a moment while it goes.
+                val rest = g.rest ?: return@let
+                val points = rest.points
+                val bar: @Composable () -> Unit = { master?.let { m -> VoiceBar(m.talk, { m.level }, m.heard, answered = points != null, cutIn = m.cutIn) } }
+                if (points != null) MiniResult(rest.bonus, listOf(Placing("You", 0, rest.marks[QuidModel.ME], points[QuidModel.ME] ?: 0, true)), roll = true) {
+                    bar()
+                    BigButton("Next round", Modifier.padding(top = 12.dp)) { model.play(Move.Next) }
+                } else if (master != null) SpokenFirst(rest.bonus, master.duel, master.reading, master.chosen, bar)
+                else MiniScreen(rest.bonus, rest.marks[QuidModel.ME], null) { model.play(Move.Mark(QuidModel.ME, it)) }
+            }
+            "partymini" -> PartyMini(now.view!!, party::mark) { party.next() }
             "score" -> ScoreScreen(now.game!!, onAgain = begin, onHome = model::leave, voice = master?.let { m -> { VoiceBar(m.talk, { m.level }, m.heard, answered = true, over = true) } })
             "looking" -> LookingScreen(party.games, party.joining, party.problem, party::join, party::leave)
             "ended" -> EndedScreen(party.refusal, party::leave)
@@ -169,7 +184,8 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
 
 private fun PartyModel.begin(model: QuidModel) {
     Feel.begin()
-    start(model.pool, model.choices.count, model.choices.seconds.takeIf { it > 0 }?.times(1000L), model.choices.playable)
+    Feel.warm()
+    start(model.pool, model.choices.count, model.choices.seconds.takeIf { it > 0 }?.times(1000L), model.choices.playable, model.choices.playableMinis)
 }
 
 private val NEARBY = arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
@@ -209,7 +225,7 @@ private fun Aloud(master: Quizmaster, game: Game, paused: Boolean, onSaid: (Said
     val owner = LocalLifecycleOwner.current
     val now by rememberUpdatedState(game)
     val said by rememberUpdatedState(onSaid)
-    LaunchedEffect(master, game.questions, game.index, game.shown != null, game.over, paused, owner) {
+    LaunchedEffect(master, game.questions, game.index, game.shown != null, game.over, game.rest != null, game.rest?.points != null, paused, owner) {
         if (!paused) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             withContext(Dispatchers.Default) { master.turn(now) }?.let { said(it) }
         }

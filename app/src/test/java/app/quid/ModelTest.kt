@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.quid.core.Category
 import app.quid.core.Form
 import app.quid.core.Level
+import app.quid.core.Mini
 import app.quid.core.Move
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -31,7 +32,7 @@ class ModelTest {
         start()
         val ids = game!!.questions.map { it.question.id }
         while (!game!!.over) {
-            play(Move.Answer(QuidModel.ME, game!!.asked.best()))
+            if (game!!.rest != null) play(Move.Mark(QuidModel.ME, Mini.NONE)) else play(Move.Answer(QuidModel.ME, game!!.asked.best()))
             play(Move.Next)
         }
         return ids
@@ -44,7 +45,7 @@ class ModelTest {
             val quid = open()
             quid.choose(quid.choices.copy(count = 30))
             val ids = quid.playThrough()
-            assertEquals(30, quid.game!!.score(QuidModel.ME))
+            assertEquals(31, quid.game!!.score(QuidModel.ME))
             assertTrue("repeated", ids.none { it in seen })
             seen += ids
             assertEquals(total - seen.size, open().unseen)
@@ -115,16 +116,34 @@ class ModelTest {
     @Test fun `playing by voice leaves out whatever has to be seen`() {
         val quid = open()
         val all = quid.pool.size
-        quid.choose(quid.choices.copy(count = 30, aloud = true, speaker = Speaker.GEORGE, pace = Pace.QUICK))
+        quid.choose(quid.choices.copy(count = 30, aloud = true, speaker = Speaker.RUBY, pace = Pace.QUICK))
         assertTrue(quid.pool.size < all && quid.pool.none { it.needsEyes || Form.PAIRS in it.forms })
         quid.start()
         assertNotNull(quid.quizmaster)
-        assertEquals(Speaker.GEORGE, quid.quizmaster!!.speaker)
+        assertEquals(Speaker.RUBY, quid.quizmaster!!.speaker)
         quid.leave()
         assertNull(quid.quizmaster)
         assertEquals(Pace.QUICK, open().choices.pace)
         // It's only for a game on your own.
         quid.choose(quid.choices.copy(way = Way.HOST))
         assertEquals(all, quid.pool.size)
+    }
+
+    @Test fun `a question behind a mini-game doesn't count as seen until it's shown`() {
+        val quid = open()
+        val total = quid.unseen
+        quid.start()
+        repeat(5) { quid.play(Move.Pass(QuidModel.ME)); quid.play(Move.Next) }
+        assertNotNull(quid.game!!.rest)
+        assertEquals(total - 5, quid.unseen)
+        quid.play(Move.Mark(QuidModel.ME, 1)); quid.play(Move.Next)
+        assertEquals(total - 6, quid.unseen)
+        quid.leave()
+        quid.choose(quid.choices.copy(minis = emptySet()))
+        quid.start()
+        assertTrue(quid.game!!.breaks.isEmpty() && !quid.game!!.grand)
+        quid.choose(quid.choices.copy(aloud = true, minis = Mini.entries.toSet()))
+        quid.start()
+        assertTrue(quid.game!!.breaks.values.all { it.mini == Mini.FIRST && it.duels.size == 5 })
     }
 }

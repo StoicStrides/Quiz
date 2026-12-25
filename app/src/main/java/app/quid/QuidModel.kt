@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.quid.core.Game
+import app.quid.core.Mini
 import app.quid.core.Move
 import app.quid.core.Picker
 import app.quid.core.Question
@@ -36,8 +37,8 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher, private
         private set
     private var sampling: Job? = null
     private val voice by lazy {
-        val sounds by lazy(store::sounds)
-        Quizmaster(speech, air, { sounds[it] })
+        val aloud by lazy(store::aloud)
+        Quizmaster(speech, air, { aloud[it] ?: it })
     }
 
     init {
@@ -67,6 +68,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher, private
         Feel.vibration = value.vibration
         Feel.sounds = value.sounds
         Feel.horn = value.horn
+        Feel.music = value.music
     }
 
     fun choose(value: Choices) {
@@ -79,7 +81,10 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher, private
         val questions = Picker().pick(pool, choices.count, listOf(seen), choices.playable)
         if (questions.isEmpty()) return
         if (choices.handsFree) speak { begin() } else quiet()
-        game = Game(questions, listOf(ME), choices.seconds.takeIf { it > 0 }?.times(1000L))
+        val minis = choices.playableMinis
+        val breaks = Game.breaks(questions, minis, all.orEmpty(), duels = if (choices.handsFree) SPOKEN_DUELS else Mini.DUELS)
+        Feel.warm()
+        game = Game(questions, listOf(ME), choices.seconds.takeIf { it > 0 }?.times(1000L), breaks = breaks, grand = minis.isNotEmpty())
         remember()
     }
 
@@ -88,7 +93,8 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher, private
         val after = before.after(move)
         if (after === before) return
         game = after
-        if (after.index != before.index && !after.over) remember()
+        // A question that's waiting behind a mini-game hasn't been seen yet.
+        if (after.rest == null && !after.over && (after.index != before.index || before.rest != null)) remember()
     }
 
     fun leave() {
@@ -151,5 +157,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher, private
 
     companion object {
         const val ME = "me"
+        /** Reading pairs out takes a while, so there are fewer of them. */
+        const val SPOKEN_DUELS = 5
     }
 }

@@ -5,7 +5,8 @@
 | **1. Quiz engine** (built) | Touch quiz for one player, 17,000 checked questions at three levels, six ways to answer, no repeats | A whole game works in aeroplane mode |
 | **2. Buzzers** (built, needs trying on three phones) | One phone hosts and the others join over Bluetooth, with the same question on every phone | Three phones finish a game, even if one drops out and rejoins |
 | **3. Voice controls** (built, needs trying on real phones) | Questions read aloud, spoken commands and spoken answers, for one player | A whole game works without touching the phone |
-| **4. Better hearing** | "I was right", answering before it's finished reading, buzzers by voice | It copes with real voices in a noisy room |
+| **Rounds** (built, needs trying on real phones) | Six mini-games between rounds, streaks, double points, awards, music and more sounds | Three phones finish a mini-game together |
+| **4. Better hearing** | "I was right", buzzers by voice | It copes with real voices in a noisy room |
 | **5. Voice recognition** | Knows who is speaking | It's reliable for players who have enrolled |
 | Later | A long-distance edition | |
 
@@ -32,12 +33,22 @@
   different packs can still play together.
 - **Six ways to answer.** Every one of them is a `Form`, and every answer is a `Reply`, however it was given. `Game` marks them
   all in the same place. Multiple choice comes up twice as often as each of the others.
-- **It never listens while it's talking**, or it would hear itself. `Quizmaster` waits until it has finished, and the timer only
-  runs while it's waiting.
+- **A round is five questions.** After each one, `Game` has a `Rest` with a mini-game in it, unless there's only the end left. The
+  host sends what the mini-game is and a seed, so everybody gets exactly the same one, and each phone sends back a single
+  number, its `mark`. Nobody waits for ever, because the host gives up on anyone who takes too long or drops out.
+- **Mini-games decide little.** The best earns three points in a round that has five others, so they can turn a close game
+  but not make up for knowing nothing.
+- **Sounds are made, not recorded.** `Sounds.kt` works each one out from sines and noise. The thinking music is written as it goes
+  along, and gets quicker as the time runs out. Only the host's phone plays it, because several would never keep time together.
+- **It can be talked over.** `Echo` takes Quid's own voice out of what the microphone hears, using a filter that learns how the
+  speaker sounds from there. When somebody seems to be talking, `Booth` drops Quid's voice for a moment to make sure, then
+  stops. The timer only runs while it's waiting for an answer.
+- **People talk in sentences.** `Ear` looks for the answer anywhere in what was said, goes by the last one if somebody changes
+  their mind, and waits if they've only got as far as "I think it's…".
 - **Two listeners.** Every answer goes to two speech models, because each catches short words that the other misses. When
   they're unsure, Quid asks "Did you say…?". With no options to choose from, it doesn't query an answer that's plainly
   wrong, because that would be a hint.
-- **Pronunciations are worked out beforehand** by `questions/speak.py`, so names can be corrected by hand.
+- **Names can be corrected by hand** in `questions/speak.py`, which writes them the way they sound.
 - **Speech stays on the phone.** It uses sherpa-onnx with models inside the app. Android's own speech recognition can
   use Google's servers, so it isn't used. Sound is never saved.
 - **Spoken commands** only count when they're all that was said, so "Khyber Pass" isn't a pass. Options have numbers

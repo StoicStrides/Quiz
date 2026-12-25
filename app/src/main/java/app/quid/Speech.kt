@@ -9,28 +9,28 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 
-/** Who reads the questions. [id] is their place in the voice model. */
-enum class Speaker(val title: String, val id: Int) {
-    EMMA("Emma", 21), ISABELLA("Isabella", 22), ALICE("Alice", 20), LILY("Lily", 23), GEORGE("George", 26), LEWIS("Lewis", 27), FABLE("Fable", 25), DANIEL("Daniel", 24)
-}
+/** Who reads the questions. [number] is their place in the voice model. */
+enum class Speaker(val title: String, val number: Int) { MAX("Max", 5), RUBY("Ruby", 0), SKYE("Skye", 3), THEO("Theo", 6) }
 
 enum class Pace(val title: String, val speed: Float) { SLOW("Slower", 0.88f), NORMAL("Normal", 1f), QUICK("Quicker", 1.15f) }
-
-/** Something to say, in ordinary words and in the symbols for its sounds. Some voices read one and some the other. */
-data class Spoken(val words: String, val sounds: String)
 
 /** Turns sounds into speech and speech into words. Everything about it happens on this phone. */
 interface Speech {
     /** Loads everything, which takes a few seconds the first time. */
     fun prepare()
     /** Speech at [SPOKEN] samples a second. */
-    fun say(line: Spoken, speaker: Speaker, pace: Pace): FloatArray
+    fun say(words: String, speaker: Speaker, pace: Pace): FloatArray
     /** What each listener wrote down. [expect] are words that are likely to come up. */
     fun write(sound: FloatArray, expect: List<String>): List<String>
     /** Tells speech from silence and noise. */
@@ -51,9 +51,8 @@ interface Ears {
 }
 
 /**
- * [Speech] with sherpa-onnx, which has no way of going online: the build checks. The voice is Kokoro. The two listeners
- * are a Zipformer trained on GigaSpeech, which can be told which words to expect, and NVIDIA's small Parakeet, which
- * is better at single words. questions/README.md says how they were chosen.
+ * [Speech] with sherpa-onnx, which has no way of going online: the build checks. voice/README.md says which models these
+ * are and how they were chosen.
  */
 class Sherpa(private val assets: AssetManager?, private val root: String = "voice") : Speech {
     private val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
@@ -67,7 +66,10 @@ class Sherpa(private val assets: AssetManager?, private val root: String = "voic
         assets,
         OfflineTtsConfig(
             model = OfflineTtsModelConfig(
-                kokoro = OfflineTtsKokoroModelConfig(model = "$root/voice.onnx", voices = "$root/voices.bin", tokens = "$root/voice-tokens.txt"),
+                supertonic = OfflineTtsSupertonicModelConfig(
+                    durationPredictor = "$root/voice-timing.onnx", textEncoder = "$root/voice-reader.onnx", vectorEstimator = "$root/voice.onnx", vocoder = "$root/voice-sound.onnx",
+                    ttsJson = "$root/voice-settings.json", unicodeIndexer = "$root/voice-letters.bin", voiceStyle = "$root/voice-speakers.bin",
+                ),
                 numThreads = threads,
             ),
         ),
@@ -91,19 +93,37 @@ class Sherpa(private val assets: AssetManager?, private val root: String = "voic
         OfflineRecognizerConfig(modelConfig = OfflineModelConfig(nemo = OfflineNemoEncDecCtcModelConfig("$root/second.onnx"), tokens = "$root/second-tokens.txt", numThreads = threads)),
     ).also { second = it }
 
-    override fun prepare() { voice(); first(); second() }
+    override fun prepare() { first(); second() }
 
-    override fun say(line: Spoken, speaker: Speaker, pace: Pace): FloatArray =
-        voice().generateWithConfig("-", GenerationConfig(sid = speaker.id, speed = pace.speed, phonemeCodepoints = arrayOf(line.sounds.codePoints().toArray()))).samples
+    override fun say(words: String, speaker: Speaker, pace: Pace): FloatArray {
+        val made = voice().generateWithConfig(words, GenerationConfig(sid = speaker.number, speed = pace.speed * 1.02f, numSteps = 10, extra = mapOf("lang" to "en")))
+        return even(rate(made.samples, made.sampleRate, Speech.SPOKEN))
+    }
 
-    override fun write(sound: FloatArray, expect: List<String>): List<String> = listOf(first() to expect.joinToString("/"), second() to "").map { (listener, words) ->
-        val stream = if (words.isEmpty()) listener.createStream() else listener.createStream(words)
-        try {
-            stream.acceptWaveform(sound, Speech.HEARD)
-            listener.decode(stream)
-            listener.getResult(stream).text
-        } finally {
-            stream.release()
+    /** As loud as every other line, because some come out quieter. */
+    private fun even(sound: FloatArray): FloatArray {
+        var sum = 0.0
+        var count = 1
+        for (x in sound) if (abs(x) > 0.01f) { sum += x * x; count++ }
+        val gain = (LOUD / sqrt(sum / count).coerceAtLeast(1e-3)).toFloat().coerceAtMost(4f)
+        return FloatArray(sound.size) { (sound[it] * gain).coerceIn(-0.98f, 0.98f) }
+    }
+
+    override fun write(sound: FloatArray, expect: List<String>): List<String> {
+        // They can't manage anything shorter than this.
+        val long = if (sound.size >= Speech.HEARD) sound else sound + FloatArray(Speech.HEARD - sound.size)
+        return listOf(first() to expect.joinToString("/"), second() to "").map { (listener, words) ->
+            // One of them giving up on something odd is no reason to stop the game.
+            runCatching {
+                val stream = if (words.isEmpty()) listener.createStream() else listener.createStream(words)
+                try {
+                    stream.acceptWaveform(long, Speech.HEARD)
+                    listener.decode(stream)
+                    listener.getResult(stream).text
+                } finally {
+                    stream.release()
+                }
+            }.getOrDefault("")
         }
     }
 
@@ -142,5 +162,25 @@ class Sherpa(private val assets: AssetManager?, private val root: String = "voic
         const val BLOCK = 512
         /** Twelve seconds of blocks: longer than anything that's taken as one answer. */
         const val KEEP = 375
+        private const val LOUD = 0.13
+
+        /** [sound] at another rate, without letting through anything that the new one couldn't hold. */
+        fun rate(sound: FloatArray, from: Int, to: Int): FloatArray {
+            if (from == to || sound.isEmpty()) return sound
+            val step = from.toDouble() / to
+            val wide = maxOf(1.0, step) * 1.06
+            val reach = (12 * wide).toInt()
+            return FloatArray((sound.size / step).toInt()) { i ->
+                val at = i * step
+                val middle = at.toInt()
+                var sum = 0.0
+                for (k in maxOf(0, middle - reach)..minOf(sound.lastIndex, middle + reach)) {
+                    val x = (k - at) / wide
+                    val wave = if (abs(x) < 1e-6) 1.0 else sin(PI * x) / (PI * x)
+                    sum += sound[k] * wave * (0.5 + 0.5 * cos(PI * (k - at) / (reach + 1)))
+                }
+                (sum / wide).toFloat()
+            }
+        }
     }
 }

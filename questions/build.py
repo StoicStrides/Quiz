@@ -9,7 +9,7 @@ made.tsv       made from open data, and only kept if Wikipedia backs them up. RE
 checked.tsv    the ones from OpenTriviaQA that were read and kept, some of them reworded
 levels.tsv     how hard the first, second and fourth of those are
 sets.tsv       things to put in order and to pair up, made from the facts above
-spoken.tsv.gz  how everything is said out loud, made by speak.py
+speak.py       how to say names and numbers that aren't said as they're written
 
 Each line of questions.tsv is: id, category, kind, level, question, right answer, three wrong answers, the other ways
 it can be asked (f for true or false, t for typing it, y for a slider), and other real answers that are spelt so nearly
@@ -17,13 +17,13 @@ the same that a typed answer mustn't be taken for them. An id never
 changes when a question from OpenTriviaQA is reworded, so phones still know who has seen it.
 """
 import collections
-import gzip
 import glob
 import hashlib
 import os
 import re
-import shutil
 import sys
+
+import speak
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CATEGORIES = "geo his sci nat art mus scr spo foo gen".split()
@@ -243,15 +243,10 @@ def main(folder, out):
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "sets.tsv"), "w", encoding="utf-8") as f:
         f.write("\n".join(sorted(sets)) + "\n")
-    say = os.path.join(HERE, "spoken.tsv.gz")
-    if os.path.exists(say):
-        with gzip.open(say, "rb") as f, open(os.path.join(out, "spoken.tsv"), "wb") as to:
-            shutil.copyfileobj(f, to)
-        with gzip.open(say, "rt", encoding="utf-8") as f:
-            said = {l.split("\t")[0] for l in f}
-        silent = sorted(texts_to_say(kept, sets) - said)
-        # Quid only leaves these out when it's reading aloud.
-        print(f"can't be read aloud until speak.py has been run: {len(silent)}", silent[:5] if silent else "")
+    # Only what's said differently from how it's written.
+    aloud = {s: speak.easier(s) for s in texts_to_say(kept, sets)}
+    with open(os.path.join(out, "aloud.tsv"), "w", encoding="utf-8") as f:
+        f.write("".join(f"{a}\t{b}\n" for a, b in sorted(aloud.items()) if a != b))
     with open(os.path.join(out, "questions.tsv"), "w", encoding="utf-8") as f:
         f.write("\n".join(sorted("\t".join(k) for k in kept)) + "\n")
     count = lambda i: dict(sorted(collections.Counter(k[i] for k in kept).items()))

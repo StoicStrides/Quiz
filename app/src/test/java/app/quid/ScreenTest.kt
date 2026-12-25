@@ -16,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -26,6 +29,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import app.quid.core.Asked
+import app.quid.core.Award
+import app.quid.core.Bonus
+import app.quid.core.Mini
+import app.quid.core.Prize
 import app.quid.core.Category
 import androidx.compose.ui.test.performTextInput
 import kotlin.random.Random
@@ -79,6 +86,9 @@ private val again = open.copy(turn = Turn(1, 5, 1), picks = mapOf("h" to Reply.P
 private val won = held.copy(stage = Stage.SHOWN, holder = null, picks = mapOf("h" to Reply.Pick(2), "a" to Reply.Pick(0)), right = 0, winner = "a")
 private val film = open.copy(category = Category.SCREEN, text = asked[2].question.text, options = asked[2].options)
 
+private fun bonus(mini: Mini) = Bonus.plan(1, setOf(mini), pack, Random(5))[0].copy(seed = 77)
+private val resting = View(47, "a", "h", seats, Stage.BONUS, Turn(1, 5, 0), 10, bonus = Bonus(Mini.GRAB, 3), marks = mapOf("h" to 24, "c" to 19, "a" to 11))
+
 /** One of each way of answering, from the real pack. */
 private fun example(form: Form, id: Int = 0) = Picker(Random(3)).ask(pack.filter { form in it.forms && it.text.length < 70 && !it.needsEyes }.let { it[(id * 97 + 11) % it.size] }, form)
 private fun solo(form: Form, id: Int = 0, vararg moves: Move) = Game(listOf(example(form, id), asked[0]), listOf(QuidModel.ME), 20_000).go(Move.Wait(4_000)).go(*moves)
@@ -109,10 +119,10 @@ class ScreenTest {
         "1-home", "2-question", "3-right", "4-wrong", "5-long", "6-song", "7-score", "8-settings", "9-join", "a-looking", "b-found",
         "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table", "k-look", "l-out", "m-lost-race", "n-flag",
     ) + (Form.entries - Form.CHOICE).flatMap { f -> listOf("open", "right", "wrong", "buzz", "held").map { "form-${f.name.lowercase()}-$it" } } +
-        listOf("voice-home", "voice-load", "voice-read", "voice-listen", "voice-type", "voice-told", "voice-score")
+        listOf("host-home", "party-roll", "party-double", "party-table", "solo-score") + Mini.entries.flatMap { m -> listOf("intro", "play", "result").map { "mini-${m.name.lowercase()}-$it" } } + listOf("mini-party-result", "mini-party-wait", "voice-mini", "voice-home", "voice-load", "voice-read", "voice-listen", "voice-type", "voice-told", "voice-score")
 
     @Test @Config(qualifiers = "w411dp-h1900dp-xhdpi")
-    fun `pictures of the long pages in full`() = draw("tall-", listOf("1-home", "voice-home", "8-settings"))
+    fun `pictures of the long pages in full`() = draw("tall-", listOf("1-home", "host-home", "voice-home", "8-settings"))
 
     private fun draw(prefix: String, names: List<String> = this.names) {
         val folder = File("build/screens").apply { mkdirs() }
@@ -134,8 +144,8 @@ class ScreenTest {
                         "k-look" -> LookScreen(Choices(style = style), {}, {})
                         "9-join" -> HomeScreen(Choices(way = Way.JOIN, name = "Ann"), true, 2_644, {}, {}, {})
                         "a-looking" -> LookingScreen(emptyList(), null, null, {}, {})
-                        "b-found" -> LookingScreen(listOf(Found("x", 47), Found("y", 82)), null, null, {}, {})
-                        "c-lobby" -> LobbyScreen(View(47, "h", "h", seats.map { it.copy(score = 0, here = true) }), null, {}, {}, {})
+                        "b-found" -> LookingScreen(listOf(Found("x", 47, "Quizmas", 11), Found("y", 82), Found("z", 33, "Grandad’s game", 6)), null, null, {}, {})
+                        "c-lobby" -> LobbyScreen(View(47, "h", "h", seats.map { it.copy(score = 0, here = true) }, title = "Quizmas", picture = 11), null, {}, {}, {})
                         "d-buzzer" -> Party(open)
                         "e-buzzer-film" -> Party(film)
                         "f-first" -> Party(held)
@@ -145,6 +155,14 @@ class ScreenTest {
                         "l-out" -> Party(again.copy(you = "h"))
                         "m-lost-race" -> Party(held.copy(you = "c", behind = mapOf("c" to 84L, "h" to 410L)))
                         "n-flag" -> Party(open.copy(level = Level.EASY, text = "🇫🇷 Whose flag is this?", options = listOf("France", "Italy", "Netherlands", "Luxembourg")))
+                        "party-roll" -> Party(won.copy(seats = seats.map { if (it.key == "a") it.copy(score = 6, streak = 4) else it }))
+                        "party-double" -> Party(open.copy(turn = Turn(1, 9, 0), worth = 2))
+                        "party-table" -> TableScreen(open.copy(stage = Stage.OVER, you = "h", awards = listOf(Award(Prize.FAST, "a", 412), Award(Prize.STREAK, "h", 4), Award(Prize.STEAL, "c", 2), Award(Prize.BONUS, "h", 6), Award(Prize.NEAR, "b", 1))), {}, {}, {})
+                        "solo-score" -> ScoreScreen(done.copy(breaks = mapOf(5 to bonus(Mini.SAFE)), bonus = mapOf(QuidModel.ME to 5), grand = true), {}, {})
+                        "mini-party-result" -> PartyMini(resting.copy(stage = Stage.MARKED, points = mapOf("h" to 3, "c" to 2, "a" to 0)), { _, _ -> }, {})
+                        "mini-party-wait" -> PartyMini(resting, { _, _ -> }, {})
+                        "voice-mini" -> SpokenFirst(bonus(Mini.FIRST), 1, 0, null) { VoiceBar(Talk.READING, { 0.5f }, null, false) }
+                        "host-home" -> HomeScreen(Choices(way = Way.HOST, name = "Hetty", title = "Quizmas", picture = 11), true, 12_644, {}, {}, {})
                         "voice-home" -> HomeScreen(Choices(aloud = true), true, 12_644, {}, {}, {})
                         "voice-load" -> GameScreen(fresh, false, {}, {}) { VoiceBar(Talk.LOADING, { 0f }, null, false) }
                         "voice-read" -> GameScreen(fresh, false, {}, {}, 1) { VoiceBar(Talk.READING, { 0.55f }, null, false) }
@@ -153,7 +171,14 @@ class ScreenTest {
                         "voice-told" -> GameScreen(right, false, {}, {}) { VoiceBar(Talk.LISTENING, { 0.2f }, "leveret", true) }
                         "voice-score" -> ScoreScreen(done, {}, {}) { VoiceBar(Talk.LISTENING, { 0.2f }, null, true, over = true) }
                         "j-table" -> TableScreen(open.copy(stage = Stage.OVER, you = "h"), {}, {}, {})
-                        else -> if (name.startsWith("form-")) {
+                        else -> if (name.startsWith("mini-")) {
+                            val (_, which, how) = name.split('-')
+                            val b = bonus(Mini.valueOf(which.uppercase()))
+                            when (how) {
+                                "result" -> MiniResult(b, listOf(Placing("You", 0, listOf(Mini.CRACKED - 17_300, -420, 22, 4, 0, 580)[b.mini.ordinal], listOf(3, 2, 2, 1, 3, 2)[b.mini.ordinal], true)), false) { BigButton("Next round") {} }
+                                else -> MiniScreen(b, null, null, skipIntro = how == "play") {}
+                            }
+                        } else if (name.startsWith("form-")) {
                             val (_, way, how) = name.split('-')
                             val form = Form.valueOf(way.uppercase())
                             val q = example(form)
@@ -170,15 +195,24 @@ class ScreenTest {
             }
         }
         for (night in listOf(false, true)) for (n in names) {
+            // The mini-games never keep still, so the clock is stopped for them.
+            val moving = n.startsWith("mini-")
+            rule.mainClock.autoAdvance = !moving
             dark = night
             name = n
             rule.waitForIdle()
-            rule.mainClock.advanceTimeBy(5_000)
-            rule.waitForIdle()
+            if (moving) {
+                rule.mainClock.advanceTimeBy(if (n.endsWith("-play")) 1_300 else 4_200)
+                rule.waitForIdle()
+            } else {
+                rule.mainClock.advanceTimeBy(5_000)
+                rule.waitForIdle()
+            }
             val view = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             rule.runOnUiThread { view.draw(Canvas(bitmap)) }
             File(folder, "$prefix$n-${if (night) "dark" else "light"}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (moving) { name = ""; rule.waitForIdle(); rule.mainClock.advanceTimeBy(100) }
         }
     }
 
@@ -350,6 +384,70 @@ class ScreenTest {
         right()
     }
 
+    @Test fun `pairs can be played by touch, and the mark comes back`() {
+        val b = bonus(Mini.FIRST)
+        val marks = ArrayList<Int>()
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Look { Shown { MiniScreen(b, null, null, skipIntro = true) { marks += it } } } }
+        rule.mainClock.advanceTimeBy(1_000)
+        for ((i, d) in b.duels.withIndex()) {
+            // One wrong on purpose.
+            rule.onNodeWithText(if ((d.first == 0) == (i != 2)) d.a else d.b).performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+        assertEquals(1, marks.size)
+        assertEquals("7 of 8", b.say(marks[0]))
+    }
+
+    @Test fun `the safe opens by feel`() {
+        val b = bonus(Mini.SAFE)
+        val marks = ArrayList<Int>()
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Look { Shown { MiniScreen(b, null, null, skipIntro = true) { marks += it } } } }
+        rule.mainClock.advanceTimeBy(100)
+        fun at() = rule.onNodeWithContentDescription("The dial, at", substring = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription][0].substringAfterLast(' ').toInt()
+        for (n in b.numbers) {
+            var goes = 0
+            rule.onNodeWithContentDescription("The dial, at", substring = true).performTouchInput { down(center + androidx.compose.ui.geometry.Offset(200f, 0f)) }
+            var a = 0.0
+            while (at() != n && goes++ < 400) {
+                a -= 0.1
+                rule.onNodeWithContentDescription("The dial, at", substring = true).performTouchInput { moveTo(center + androidx.compose.ui.geometry.Offset((200 * kotlin.math.cos(a)).toFloat(), (200 * kotlin.math.sin(a)).toFloat())) }
+                rule.mainClock.advanceTimeBy(20)
+            }
+            assertEquals(n, at())
+            rule.onNodeWithContentDescription("The dial, at", substring = true).performTouchInput { up() }
+            rule.mainClock.advanceTimeBy(900)
+        }
+        rule.mainClock.advanceTimeBy(1_500)
+        assertTrue("$marks", marks.size == 1 && marks[0] > Mini.CRACKED / 2)
+    }
+
+    @Test fun `the host can choose a picture for the game`() {
+        var choices by mutableStateOf(Choices(way = Way.HOST, name = "Hetty"))
+        rule.setContent { Look { Shown { HomeScreen(choices, true, 5, { choices = it }, {}, {}) } } }
+        rule.onNodeWithContentDescription("The game’s picture").performScrollTo().performClick()
+        rule.waitForIdle()
+        shootTop("picker")
+        rule.onNodeWithContentDescription("Its number").assertIsSelected()
+        rule.onNodeWithContentDescription("👑").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("👑", PICTURES[choices.picture - 1 - Category.entries.size])
+        rule.onAllNodesWithText("Picture").assertCountEquals(0)
+        rule.onNodeWithContentDescription("The game’s picture").performClick()
+        rule.onNodeWithContentDescription("Music").performClick()
+        rule.waitForIdle()
+        assertEquals(1 + Category.MUSIC.ordinal, choices.picture)
+    }
+
+    /** What's on top of everything, which [View.draw][android.view.View.draw] on the activity wouldn't have. */
+    private fun shootTop(name: String) {
+        val view = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+        File("build/screens").apply { mkdirs() }.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun `a game needs a way to answer`() {
         var choices by mutableStateOf(Choices(forms = setOf(Form.PAIRS)))
         rule.setContent { Look { Shown { HomeScreen(choices, true, 5, { choices = it }, {}, {}, { choices = choices.copy(aloud = it) }) } } }
@@ -369,9 +467,9 @@ class ScreenTest {
         var choices by mutableStateOf(Choices(categories = setOf(Category.MUSIC)))
         rule.setContent { Look { Shown { HomeScreen(choices, true, 5, { choices = it }, {}, {}) } } }
         rule.onNodeWithText("Start").assertIsEnabled()
-        rule.onNodeWithText("Music").performClick()
+        rule.onNodeWithText("Music").performScrollTo().performClick()
         rule.onNodeWithText("Start").assertIsNotEnabled()
-        rule.onNodeWithText("Choose all").performClick()
+        rule.onNodeWithText("Choose all").performScrollTo().performClick()
         assertTrue(choices.categories.size == Category.entries.size)
     }
 }
