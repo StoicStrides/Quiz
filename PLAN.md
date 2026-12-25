@@ -42,7 +42,8 @@
   along, and gets quicker as the time runs out. Only the host's phone plays it, because several would never keep time together.
 - **It can be talked over.** `Echo` takes Quid's own voice out of what the microphone hears, using a filter that learns how the
   speaker sounds from there. When somebody seems to be talking, `Booth` drops Quid's voice for a moment to make sure, then
-  stops. The timer only runs while it's waiting for an answer.
+  stops. If a few of its own words still get through, `Ear` leaves them out, because it knows what it was reading. The timer
+  only runs while it's waiting for an answer.
 - **People talk in sentences.** `Ear` looks for the answer anywhere in what was said, goes by the last one if somebody changes
   their mind, and waits if they've only got as far as "I think it's…".
 - **Two listeners.** Every answer goes to two speech models, because each catches short words that the other misses. When

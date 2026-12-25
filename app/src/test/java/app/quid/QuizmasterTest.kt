@@ -207,6 +207,22 @@ class QuizmasterTest {
         assertEquals(Said.Play(Move.Pass(QuidModel.ME)), master.turn(game))
     }
 
+    @Test fun `it doesn't answer itself`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        val game = game(Form.CHOICE)
+        val first = game.asked.options[0]
+        // It stopped for nobody, and heard itself. Then it's left to carry on, and somebody does answer.
+        room.over += first to "is it $first"
+        room.player += listOf(null, game.asked.question.answer)
+        assertEquals(Said.Play(Move.Answer(QuidModel.ME, game.asked.right)), master.turn(game))
+        assertEquals(2, room.script.count { first in it })
+        assertFalse(room.script.any { "Sorry" in it || "Did you" in it })
+        // Its own words, and then somebody's.
+        room.over += game.asked.question.text to game.asked.question.text.split(' ').take(3).joinToString(" ") + " " + game.asked.question.answer
+        assertEquals(Said.Play(Move.Answer(QuidModel.ME, game.asked.right)), master.turn(game))
+    }
+
     @Test fun `it waits for somebody to finish their sentence`() = runTest {
         val room = Room(this)
         val game = game(Form.CHOICE)

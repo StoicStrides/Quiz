@@ -1,5 +1,7 @@
 package app.quid.core
 
+import kotlin.math.max
+
 /** What can be said at any time, whatever the question is. */
 enum class Command { PASS, REPEAT, NEXT, STOP, YES, NO, SCORE }
 
@@ -24,6 +26,34 @@ sealed interface Heard {
  * pass, and nor is "Khyber Pass".
  */
 object Ear {
+    private fun bits(s: String) = Match.plain(Numbers.say(s)).split(' ').filter { it.isNotEmpty() }
+    private fun same(a: String, b: String) = a == b || a.length > 3 && b.length > 3 && Match.likeness(a, b) >= 0.75f
+
+    /**
+     * What's left of [heard] without the app's [own] voice. When somebody talks over it, a few words of what it was reading can
+     * be heard before theirs, as in "which country Venezuela". And if nobody did, "is it Switzerland" isn't an answer.
+     * An option by itself always counts as theirs, because that's exactly what people do say.
+     */
+    fun others(heard: String, own: String, options: List<String>): String {
+        val words = bits(heard)
+        val mine = bits(own)
+        val names = options.map(::bits)
+        // The first word might have been cut in half.
+        for (skip in 0..1) {
+            var most = 0
+            for (at in mine.indices) {
+                var n = 0
+                while (skip + n < words.size && at + n < mine.size && same(words[skip + n], mine[at + n])) n++
+                most = max(most, n)
+            }
+            if (most < 2) continue
+            val run = words.subList(skip, skip + most)
+            if (names.any { name -> (0..name.size - run.size).any { at -> run.indices.all { same(run[it], name[at + it]) } } }) return heard
+            return words.drop(skip + most).joinToString(" ")
+        }
+        return heard
+    }
+
     private fun table(vararg lines: Pair<Command, String>) = lines.flatMap { (command, sayings) -> sayings.split(", ").map { it to command } }.toMap()
 
     /** What each command sounds like when it's all that was said. */

@@ -69,7 +69,7 @@ class Booth(private val sockets: Sockets) : Air {
     private var gain = 1f
     private var aim = 1f
 
-    /** The last second or so, so that nobody's first word is lost. */
+    /** The last few seconds, so that nobody's first word is lost. */
     private val ring = ArrayDeque<FloatArray>()
     private var listener: Channel<FloatArray>? = null
     /** What was said just before anybody asked to listen, and since. */
@@ -78,6 +78,8 @@ class Booth(private val sockets: Sockets) : Air {
 
     // Making sure that it's somebody else.
     private var checking = -1
+    /** How long ago it first seemed that somebody might be, even if the check didn't bear that out. People stop for breath. */
+    private var suspected = -1
     private var before = 0f
     /** How loud what's left of its own voice usually is. */
     private var usual = 0f
@@ -94,7 +96,7 @@ class Booth(private val sockets: Sockets) : Air {
     override suspend fun play(sound: FloatArray, over: Boolean, onPart: (Float) -> Unit): Boolean {
         if (sound.isEmpty()) return false
         val mine = Playing(sound, slower(sound), over, onPart)
-        synchronized(lock) { playing = mine; keeping = false; opening.clear(); aim = 1f; gain = 1f; checking = -1; wait = 12; echo.starting() }
+        synchronized(lock) { playing = mine; keeping = false; opening.clear(); aim = 1f; gain = 1f; checking = -1; suspected = -1; wait = 12; echo.starting() }
         start()
         try {
             return mine.done.await()
@@ -195,9 +197,9 @@ class Booth(private val sockets: Sockets) : Air {
             val clean = echo.clean(mic, copy)
             if (copy.any { it != 0f }) trained++
             ring += clean
-            if (ring.size > 64) ring.removeFirst()
+            if (ring.size > RING) ring.removeFirst()
             listener?.trySend(clean)
-            if (keeping) { opening += clean; if (opening.size > 300) opening.removeFirst() }
+            if (keeping) { opening += clean; if (opening.size > RING + 300) opening.removeFirst() }
             val p = playing
             if (p != null) watch(p, clean, mic)
             told = p?.let { it to ((it.at - lag()).toFloat() * OUT / it.sound.size).coerceIn(0f, 1f) }
@@ -211,6 +213,7 @@ class Booth(private val sockets: Sockets) : Air {
     private fun watch(p: Playing, clean: FloatArray, mic: FloatArray) {
         val loud = clean.fold(0f) { s, x -> s + x * x }
         if (wait > 0) wait--
+        if (suspected >= 0 && ++suspected > RING - EARLY && checking < 0) suspected = -1
         // It has to have heard itself for a few seconds before it can tell itself apart.
         if (!p.over || trained < 190) return
         if (checking < 0) {
@@ -218,7 +221,7 @@ class Booth(private val sockets: Sockets) : Air {
             raw += (mic.fold(0f) { s, x -> s + x * x } - raw) * 0.02f
             usual += (min(loud, usual * 8 + 1e-3f) - usual) * 0.01f
             if (wait > 0) echo.starting()
-            else if (echo.talkedOver) { checking = 0; since = 0f; aim = 0.25f }
+            else if (echo.talkedOver) { checking = 0; if (suspected < 0) suspected = 0; since = 0f; aim = 0.25f }
             return
         }
         checking++
@@ -226,7 +229,7 @@ class Booth(private val sockets: Sockets) : Air {
         if (checking > arrived) since += loud / CHECK
         when {
             echo.certain && before > usual * 5 || checking >= arrived + CHECK && since > max(usual * 3, raw * 0.03f) && (since > before * 0.25f || since > usual * 15) -> {
-                keep(EARLY + checking)
+                keep(EARLY + suspected)
                 alarms = 0
                 playing = null
                 p.done.complete(true)
@@ -251,6 +254,8 @@ class Booth(private val sockets: Sockets) : Air {
 
     companion object {
         const val OUT = 384
+        /** How many blocks it remembers: about three seconds. */
+        private const val RING = 190
         /** How long people have usually been talking by the time it notices, and a run-up. In blocks. */
         private const val EARLY = 26
         /** How long it listens with its voice down. Its own echo would be 12 decibels quieter by then. */

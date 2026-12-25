@@ -206,4 +206,20 @@ class EarTest {
             for (w in (q.wrong + q.near).filter { Match.plain(it) != Match.plain(q.answer) }) assertFalse("$w for ${q.text} ${q.answer}", Match.accepts(w, q.answer, q.near + q.wrong))
         }
     }
+
+    @Test fun `it knows its own voice from somebody else's`() {
+        val cities = listOf("Switzerland", "Romania", "The Cold War", "1989")
+        val own = "country is Dracula’s castle in? Is it Switzerland, Romania, The Cold War, or 1989?"
+        fun left(heard: String) = Ear.others(heard, own, cities)
+        // Itself, whole or with the first word cut in half.
+        for (s in listOf("is it Switzerland", "IS IT SWITZERLAND ROMANIA", "stle in is it switzerland", "or nineteen eighty nine", "Romania, the Cold War")) assertEquals(s, "", left(s))
+        // Itself, and then somebody.
+        assertEquals("romania", left("is it Romania"))
+        assertEquals("i think its romania", left("Is it Switzerland I think it's Romania"))
+        assertEquals("venezuela", Ear.others("which country Venezuela", "Which country has Caracas as its capital?", emptyList()))
+        assertEquals("true", Ear.others("true or false true", "Is it Japan? True or false?", listOf("True", "False")))
+        // Only somebody.
+        for (s in listOf("Romania", "the Cold War", "the cold war isn't it", "ooh, it's 1989", "nineteen eighty nine", "Switzerland", "number two", "I don't know", "repeat the question", "the second one")) assertEquals(s, s, left(s))
+        for (s in listOf("true", "that's false", "I think that's true")) assertEquals(s, s, Ear.others(s, "Is it Japan? True or false?", listOf("True", "False")))
+    }
 }

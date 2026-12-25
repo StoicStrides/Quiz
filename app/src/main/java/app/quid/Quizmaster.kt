@@ -141,6 +141,8 @@ class Quizmaster(
     /** Gives back which line it was on if somebody talked over it, or null if it got to the end. */
     private suspend fun say(lines: List<Line>, then: List<Line> = emptyList(), over: Boolean = false): Int? {
         waiting = false
+        own = ""
+        var before = ""
         plan(lines + then)
         if (talk != Talk.LOADING) talk = Talk.READING
         try {
@@ -148,7 +150,13 @@ class Quizmaster(
                 val sound = synchronized(takes) { take(line) }.sound.await()
                 talk = Talk.READING
                 level = 0.55f
-                if (air.play(sound, over && cutIn) { part -> reading = line.at(part) }) return i
+                var at = 0f
+                if (air.play(sound, over && cutIn) { part -> reading = line.at(part); at = part }) {
+                    // About the last five seconds of it.
+                    own = "$before ${words(line).let { it.take(it.indexOf(' ', (it.length * at).toInt() + 15).takeIf { n -> n > 0 } ?: it.length) }}".takeLast(90).substringAfter(' ')
+                    return i
+                }
+                before = words(line)
                 level = 0f
                 reading = null
             }
@@ -162,6 +170,9 @@ class Quizmaster(
     private suspend fun say(vararg texts: String) { say(listOf(line(*texts))) }
 
     // --- Listening ---
+
+    /** What it was in the middle of saying when somebody talked over it. */
+    private var own = ""
 
     /** Waits for one thing to be said, for as long as [ms] if that's given. */
     private suspend fun catch(ms: Long?): FloatArray? {
@@ -196,7 +207,11 @@ class Quizmaster(
             // After "I think it's…", there's a while to finish the sentence.
             val got = catch(if (start.isEmpty()) ms else 7_000) ?: return if (start.isEmpty()) null else Heard.Thinking
             talk = Talk.THINKING
-            val written = withContext(hearing) { speech.write(got, Ear.expect(asked)) }
+            val all = withContext(hearing) { speech.write(got, Ear.expect(asked)) }
+            val written = if (own.isEmpty()) all else all.map { Ear.others(it, own, asked?.options.orEmpty().flatMap { o -> listOf(o, aloud(o)) }) }
+            own = ""
+            // It was only hearing itself. If there was somebody else, they'll still be talking.
+            if (written.all { it.isBlank() } && !all.all { it.isBlank() }) continue
             val whole = if (start.isEmpty()) written else start.zip(written) { a, b -> "$a $b" }
             heard = whole.filter { it.isNotBlank() }.maxByOrNull { Ear.gist(it).length }?.let { if (it.length <= 60) it.lowercase().trim() else Ear.gist(it).take(60) }
             var what = Ear.understand(written, asked)
