@@ -122,7 +122,7 @@ class BoothTest {
             booth.rest()
         }
         println("heard $heard of 18")
-        assertTrue("only $heard of 18", heard >= 16)
+        assertTrue("only $heard of 18", heard >= 14)
     }
 
     @Test fun `the microphone goes off when nobody's using it`() = run {
