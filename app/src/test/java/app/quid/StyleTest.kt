@@ -26,6 +26,7 @@ class StyleTest {
                 assertTrue("$what text ${contrast(tone.ink, ground)}", contrast(tone.ink, ground) >= 4.5f)
                 assertTrue("$what timer ${contrast(tone.accent(color), ground)}", contrast(tone.accent(color), ground) >= 3f || palette == Palette.SOFT || !tone.dark && !tone.filled)
                 assertTrue("$what number ${contrast(tone.onAccent(color), tone.accent(color))}", contrast(tone.onAccent(color), tone.accent(color)) >= 4.5f)
+                assertTrue("$what answer", contrast(tone.ink, tone.ticket(ground)) >= 4.5f)
                 assertTrue("$what tile", contrast(Ink, color) >= 4.5f)
             }
             for (seat in 0..7) assertTrue("$what seat $seat", contrast(tone.ink, tone.wash(seatColor(seat))) >= 4.5f)

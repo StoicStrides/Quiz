@@ -31,7 +31,8 @@ import kotlin.random.Random
 
 enum class Mode(val title: String) { AUTO("Auto"), LIGHT("Light"), DARK("Dark"), BLACK("Black") }
 enum class Palette(val title: String) { BRIGHT("Bright"), SOFT("Soft"), CLEAR("Distinct"), OWN("One colour"), PHONE("My phone’s") }
-enum class Fill(val title: String) { AUTO("Auto"), FULL("Full colour"), PLAIN("Plain") }
+enum class Fill(val title: String) { FULL("Full colour"), PLAIN("Plain") }
+enum class Backdrop(val title: String) { ENGRAVED("Engraved"), RAYS("Rays"), DOTS("Dots"), PLAIN("Nothing") }
 enum class Metal(val title: String) { GOLD("Gold"), SILVER("Silver"), COPPER("Copper"), SUBJECT("Subject"), OWN("Your colour") }
 enum class Moves(val title: String) { OFF("Off"), CALM("Calm"), FULL("Lively") }
 enum class Shower(val title: String) { COINS("Coins"), CONFETTI("Confetti"), STARS("Stars"), NONE("Nothing") }
@@ -45,7 +46,8 @@ data class Style(
     val palette: Palette = Palette.BRIGHT,
     /** For [Palette.OWN] and [Metal.OWN]: 0 to 360 around the colour wheel. */
     val hue: Float = 200f,
-    val fill: Fill = Fill.AUTO,
+    val fill: Fill = Fill.FULL,
+    val backdrop: Backdrop = Backdrop.ENGRAVED,
     val metal: Metal = Metal.GOLD,
     val moves: Moves = Moves.FULL,
     val shower: Shower = Shower.COINS,
@@ -55,7 +57,7 @@ data class Style(
     companion object {
         fun surprise(random: Random = Random.Default) = Style(
             mode = Mode.entries.random(random), palette = Palette.entries.random(random), hue = random.nextInt(360).toFloat(),
-            fill = Fill.entries.random(random), metal = Metal.entries.random(random), shower = Shower.entries.dropLast(1).random(random),
+            fill = Fill.entries.random(random), backdrop = Backdrop.entries.dropLast(1).random(random), metal = Metal.entries.random(random), shower = Shower.entries.dropLast(1).random(random),
             corners = Corners.entries.random(random),
         )
     }
@@ -97,6 +99,16 @@ private val softs = listOf(0xFFA9DDD3, 0xFFE8CFA9, 0xFFB5D3F2, 0xFFC5DFAE, 0xFFF
 // Far apart in lightness as well as hue, so they can be told apart without seeing red or green.
 private val clears = listOf(0xFF00B4A0, 0xFFE69F00, 0xFF56B4E9, 0xFFB8E186, 0xFFFFB3D9, 0xFFA58BFF, 0xFFF0E442, 0xFFFF7A45, 0xFFE8D5C4, 0xFFFFFFFF).map { Color(it) }
 
+/** A second ink for each subject's picture, chosen against its colour. */
+private val pops = listOf(0xFFFF7A4D, 0xFFE0482F, 0xFFFFD84A, 0xFFFF7BB0, 0xFF2F9BE8, 0xFFFFCB3A, 0xFFE8453C, 0xFF2B8CEB, 0xFFFFD04A, 0xFFFFB51F).map { Color(it) }
+
+/** The dark ink that goes with [color]: dark enough to stand out on it, and for pale numbers to be read on. */
+fun engraved(color: Color): Color {
+    var c = lerp(color, Ink, 0.5f)
+    while (contrast(c, color) < 3.4f || contrast(c, Cream) < 4.7f) c = lerp(c, Ink, 0.06f)
+    return c
+}
+
 /** Everybody's own colour in a game with buzzers, by where they sit. The same on every phone, whatever its style. */
 private val seats = listOf(0xFFFF8F50, 0xFF6DB1FF, 0xFFFFD23F, 0xFFB9A0FF, 0xFF86C953, 0xFFF58FB8, 0xFF3FC1AE, 0xFFE3E3E3).map { Color(it) }
 fun seatColor(seat: Int): Color = seats[seat.mod(seats.size)]
@@ -105,14 +117,19 @@ fun seatColor(seat: Int): Color = seats[seat.mod(seats.size)]
 @Immutable
 class Tone(val style: Style, val dark: Boolean, private val phoneHue: Float) {
     private val black = dark && style.mode == Mode.BLACK
-    val back = if (black) Color.Black else if (dark) Color(0xFF15110F) else Cream
-    val ink = if (dark) Color(0xFFF7F1E8) else Ink
-    val soft = if (dark) Color(0xFFB9AEA3) else Color(0xFF5E554E)
-    val slab = if (black) Color(0xFF1C1917) else if (dark) Color(0xFF2B2521) else Color(0xFFFFFDF8)
+
+    // Banknote paper by day, and the green of a banker's lamp by night.
+    val back = if (black) Color.Black else if (dark) Color(0xFF0D2B25) else Color(0xFFDDEBE1)
+    val ink = if (dark) Color(0xFFF4F7EF) else Ink
+    val soft = if (black) Color(0xFFB4BDB7) else if (dark) Color(0xFFA9C4B8) else Color(0xFF45584E)
+    val slab = if (black) Color(0xFF1B1F1D) else if (dark) Color(0xFF1D463C) else Color(0xFFFFFFFB)
+
+    /** The side of anything that stands up off the page. */
+    fun lip(face: Color): Color = lerp(face, Color.Black, if (dark) 0.42f else 0.24f)
     val corner: Shape = RoundedCornerShape(style.corners.size.dp)
 
     /** Whether a question's colour covers the whole screen, or only its timer and numbers. */
-    val filled = style.fill == Fill.FULL || style.fill == Fill.AUTO && !dark
+    val filled = style.fill == Fill.FULL
 
     fun color(category: Category): Color {
         val i = category.ordinal
@@ -129,30 +146,55 @@ class Tone(val style: Style, val dark: Boolean, private val phoneHue: Float) {
 
     private fun shade(hue: Float, i: Int) = Color.hsv((hue + (i - 4.5f) * 5f + 360f) % 360f, 0.34f + 0.05f * (i * 7 % 10), 1f - 0.02f * (i * 3 % 10))
 
-    /** What's behind a question in [color]. */
-    fun ground(color: Color): Color = if (filled) wash(color) else back
+    /** What [category]'s picture is printed in, when it's on or beside [color]. */
+    fun inks(category: Category, color: Color = color(category)): Inks {
+        val pop = when (style.palette) {
+            Palette.OWN, Palette.PHONE -> {
+                val hsv = FloatArray(3)
+                android.graphics.Color.RGBToHSV((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(), hsv)
+                Color.hsv((hsv[0] + 165f) % 360f, 0.72f, 1f)
+            }
+            Palette.SOFT -> lerp(pops[category.ordinal], Color.White, 0.3f)
+            else -> pops[category.ordinal]
+        }
+        val deep = engraved(color)
+        return Inks(deep, lerp(color, deep, 0.42f), lerp(color, Color.White, 0.68f), pop)
+    }
 
-    /** A whole screen of [color], whatever the style. It's how every phone in the room shows who has buzzed. */
-    fun wash(color: Color): Color = if (dark) lerp(color, Color.Black, 0.7f) else color
+    /** What's behind a question in [color]. */
+    fun ground(color: Color): Color = if (!filled) back else if (dark) night(color, if (black) 0.17f else 0.28f) else color
+
+    /** A whole screen of [color], whatever the style. It's how every phone in the room shows who has buzzed, so it's bolder at night. */
+    fun wash(color: Color): Color = if (dark) night(color, 0.44f) else color
+
+    /** [color] as it looks in the dark: just as rich, but with little light in it. */
+    private fun night(color: Color, light: Float): Color {
+        val hsv = FloatArray(3)
+        android.graphics.Color.RGBToHSV((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(), hsv)
+        return Color.hsv(hsv[0], (hsv[1] * 1.4f).coerceAtMost(0.92f), light)
+    }
+
+    /** The paper of an answer that's lying on [ground]. */
+    fun ticket(ground: Color): Color = if (dark) lerp(ground, Color.White, 0.11f) else slab
 
     /** The timer and the numbers, on a background that's [full] of colour or plain. */
-    fun accent(color: Color, full: Boolean = filled): Color = if (dark) color else if (full) ink else deeper(color)
+    fun accent(color: Color, full: Boolean = filled): Color = if (dark) color else if (full) engraved(color) else deeper(color)
     fun onAccent(color: Color, full: Boolean = filled): Color = if (contrast(accent(color, full), Ink) >= 4.5f) Ink else Cream
 
     fun coin(subject: Color? = null): Coin = when (style.metal) {
-        Metal.GOLD -> Coin(Color(0xFFFFD23F), Color(0xFFC4931B))
-        Metal.SILVER -> Coin(Color(0xFFD5DCE4), Color(0xFF8792A0))
-        Metal.COPPER -> Coin(Color(0xFFF0A070), Color(0xFFAA5B32))
+        Metal.GOLD -> Coin(Color(0xFFFFCB37), Color(0xFFB57A12))
+        Metal.SILVER -> Coin(Color(0xFFCFD8E1), Color(0xFF75818F), Color(0xFFF3D58A))
+        Metal.COPPER -> Coin(Color(0xFFF09A66), Color(0xFF9C4C25))
         Metal.SUBJECT -> Coin.of(subject ?: color(Category.SCREEN))
         Metal.OWN -> Coin.of(readable(Color.hsv(style.hue, 0.62f, 1f)))
     }
 }
 
-/** The colours of a coin: its rim, and its edge. */
+/** The colours of a coin: its rim, its edge, and the other metal in the middle. */
 @Immutable
-data class Coin(val face: Color, val edge: Color) {
+data class Coin(val face: Color, val edge: Color, val middle: Color = Color(0xFFE9EDEE)) {
     companion object {
-        fun of(color: Color) = Coin(color, lerp(color, Color.Black, 0.35f))
+        fun of(color: Color) = Coin(color, lerp(color, Color.Black, 0.42f))
     }
 }
 

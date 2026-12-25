@@ -1,6 +1,9 @@
 package app.quid
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,7 +60,7 @@ fun GameScreen(game: Game, removed: Boolean, onMove: (Move) -> Unit, onRemove: (
     )
     BoardScreen(board, { onMove(Move.Answer(QuidModel.ME, it)) }) {
         // As tall as it is with Next in it, so that the answers never move under your finger.
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 62.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 66.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             if (shown == null) {
                 QuietButton("Pass", Modifier.weight(1f)) { onMove(Move.Pass(QuidModel.ME)) }
             } else {
@@ -77,6 +80,29 @@ private fun verdict(result: Result) = when {
     result.ranOut -> "Out of time"
     result.picks[QuidModel.ME] == null -> "Passed"
     else -> "Not this time"
+}
+
+/** Your winnings: a coin for every right answer, dropped onto piles of five. */
+@Composable
+private fun Pile(count: Int, most: Int) {
+    val look = LocalTone.current.coin()
+    val fall = remember { Animatable(1f) }
+    LaunchedEffect(count) {
+        if (count == 0 || Motion.reduced) return@LaunchedEffect
+        fall.snapTo(0f)
+        fall.animateTo(1f, tween(150, easing = LinearEasing))
+    }
+    // As tall as it could get, so that nothing below it moves.
+    Canvas(Modifier.fillMaxWidth().height((34 + 11 * most.coerceAtMost(5)).dp).clearAndSetSemantics { }) {
+        val half = (size.width / 6 / 2 * 0.86f).coerceAtMost(34.dp.toPx())
+        val tall = 11.dp.toPx()
+        for (k in 0 until count) {
+            val drop = if (k == count - 1) (1 - fall.value * fall.value) * 90.dp.toPx() else 0f
+            // Nobody stacks coins perfectly.
+            val lean = (k * 37 % 11 - 5) * 0.55.dp.toPx()
+            flatCoin(look, half * 1.1f + (k / 5) * half * 2.25f + lean, size.height - half * 0.4f - (k % 5) * tall - drop, half, tall)
+        }
+    }
 }
 
 @Composable
@@ -104,8 +130,7 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
         coins.from(Offset(middle.toFloat(), middle.toFloat() * 1.1f), count = 34 * score / game.results.size)
     }
     CoinShower(coins) {
-        Page(
-            Modifier.background(tone.back),
+        PaperPage(
             bottom = {
                 BigButton("Play again", onClick = onAgain)
                 QuietButton("Change the game", Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp), onHome)
@@ -121,10 +146,11 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
             ) {
                 Text(
                     "$climb", Modifier.alignByBaseline().graphicsLayer { scaleX = bump.value; scaleY = bump.value },
-                    fontSize = 120.sp, lineHeight = 120.sp, fontWeight = FontWeight.W900, letterSpacing = (-5).sp,
+                    fontSize = 112.sp, lineHeight = 112.sp, fontWeight = FontWeight.W900, letterSpacing = (-5).sp,
                 )
                 Text("out of ${game.results.size}", Modifier.alignByBaseline(), color = tone.soft, fontSize = 24.sp, fontWeight = FontWeight.W700)
             }
+            Pile(climb, game.results.size)
             // One block for each question, in its subject's colour and hollow if you missed it.
             Row(Modifier.fillMaxWidth().padding(top = 6.dp).clearAndSetSemantics { }, Arrangement.spacedBy(4.dp)) {
                 game.results.forEachIndexed { i, result ->
@@ -139,8 +165,11 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
                 Heading("The ones you missed")
                 missed.forEachIndexed { i, result ->
                     Row(Modifier.arrive(result, i + 2).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.padding(top = 5.dp).size(13.dp).clip(CircleShape).background(tone.color(result.asked.question.category)))
-                        Column {
+                        val subject = result.asked.question.category
+                        Box(Modifier.size(48.dp).clip(Corner).background(tone.color(subject)), Alignment.Center) {
+                            Canvas(Modifier.size(38.dp)) { emblem(subject, tone.inks(subject), STILL) }
+                        }
+                        Column(Modifier.weight(1f)) {
                             Text(result.asked.question.text, color = tone.soft)
                             Text(result.asked.question.answer, fontSize = 19.sp, fontWeight = FontWeight.W700)
                         }

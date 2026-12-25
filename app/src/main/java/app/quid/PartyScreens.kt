@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -70,9 +78,9 @@ import app.quid.core.Seat
 import app.quid.core.Stage
 import app.quid.core.Turn
 import app.quid.core.View
-import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
+import kotlinx.coroutines.delay
 
 /** A player's own colour. */
 @Composable
@@ -114,7 +122,7 @@ private fun NumberCoin(number: Int, size: Dp) {
 fun LookingScreen(games: List<Found>, joining: Found?, problem: String?, onJoin: (Found) -> Unit, onLeave: () -> Unit) {
     val tone = LocalTone.current
     LaunchedEffect(games.size) { if (games.isNotEmpty()) Feel.arrive() }
-    Page(Modifier.background(tone.back), bottom = { QuietButton("Cancel", Modifier.align(Alignment.CenterHorizontally), onLeave) }) {
+    PaperPage(bottom = { QuietButton("Cancel", Modifier.align(Alignment.CenterHorizontally), onLeave) }) {
         Text(
             if (joining != null) "Joining game ${joining.number}…" else if (games.isEmpty()) "Looking for games nearby" else "Which game?",
             Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.W900,
@@ -126,11 +134,11 @@ fun LookingScreen(games: List<Found>, joining: Found?, problem: String?, onJoin:
         if (games.isEmpty() || joining != null) Box(Modifier.fillMaxWidth().padding(top = 70.dp), Alignment.Center) { TurningCoin(170.dp) }
         else Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) {
             for (game in games) key(game.token) {
-                val press = rememberPress(0.95f)
-                Surface({ Feel.tap(); onJoin(game) }, press.shrink().arrive(game.token).fillMaxWidth(), shape = Corner, color = tone.slab, contentColor = tone.ink, interactionSource = press.source) {
+                val press = rememberPress(1f)
+                Raised(Modifier.arrive(game.token).fillMaxWidth().clip(Corner).clickable(press.source, null, role = Role.Button) { Feel.tap(); onJoin(game) }, SolidColor(tone.slab), tone.lip(tone.slab), press) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                         Box(Modifier.clearAndSetSemantics { }) { NumberCoin(game.number, 78.dp) }
-                        Text("Game ${game.number}", fontSize = 24.sp, fontWeight = FontWeight.W700)
+                        Text("Game ${game.number}", fontSize = 26.sp, fontWeight = FontWeight.W900)
                     }
                 }
             }
@@ -142,8 +150,7 @@ fun LookingScreen(games: List<Found>, joining: Found?, problem: String?, onJoin:
 fun LobbyScreen(view: View, problem: String?, onStart: () -> Unit, onRemove: (String) -> Unit, onLeave: () -> Unit) {
     val tone = LocalTone.current
     LaunchedEffect(view.seats.size) { Feel.arrive() }
-    Page(
-        Modifier.background(tone.back),
+    PaperPage(
         bottom = {
             val others = view.seats.count { it.here } - 1
             if (view.hosting) BigButton(if (others > 0) "Start with ${number(others + 1, "player")}" else "Waiting for players", enabled = others > 0, onClick = onStart)
@@ -378,8 +385,7 @@ fun TableScreen(view: View, onAgain: () -> Unit, onLobby: () -> Unit, onLeave: (
         if (winners.any { it.key == view.you }) coins.from(Offset(window.width / 2f, window.height * 0.3f), 34)
     }
     CoinShower(coins) {
-        Page(
-            Modifier.background(tone.back),
+        PaperPage(
             bottom = {
                 if (view.hosting) {
                     BigButton("Play again", enabled = view.seats.count { it.here } > 1, onClick = onAgain)
@@ -423,16 +429,23 @@ private fun Standing(seat: Seat, place: Int, you: Boolean, best: Int, order: Int
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (you) "You" else seat.name, fontSize = 20.sp, fontWeight = FontWeight.W700)
-                if (won) Canvas(Modifier.size(24.dp)) { coin(look, center, size.width * 0.42f, (1f - grow.value) * 9f, outline = true) }
+                if (won) Canvas(Modifier.size(28.dp)) { coin(look, center, size.width * 0.42f, (1f - grow.value) * 9f, outline = true) }
             }
             Text("${seat.score}", fontSize = 24.sp, fontWeight = FontWeight.W900)
         }
         val share = if (best == 0) 0f else seat.score / best.toFloat()
-        Canvas(Modifier.fillMaxWidth().padding(top = 4.dp).height(20.dp)) {
-            val round = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-            drawRoundRect(tone.ink.copy(alpha = 0.1f), cornerRadius = round)
-            val w = (size.width * share * grow.value).coerceAtLeast(0f)
-            if (w > 0f) drawRoundRect(seatColor(place), size = size.copy(width = w.coerceAtLeast(size.height)), cornerRadius = round)
+        Canvas(Modifier.fillMaxWidth().padding(top = 4.dp).height(34.dp)) {
+            val r = size.height / 2
+            val thick = 20.dp.toPx()
+            val color = seatColor(place)
+            drawLine(tone.ink.copy(alpha = 0.12f), Offset(r, r), Offset(size.width - r, r), thick, StrokeCap.Round)
+            val end = r + (size.width - 2 * r) * (share * grow.value).coerceIn(0f, 1f)
+            if (share > 0f) {
+                drawLine(engraved(color), Offset(r, r), Offset(end, r), thick + 4.dp.toPx(), StrokeCap.Round)
+                drawLine(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.5f), color, lerp(color, Ink, 0.18f)), r - thick / 2, r + thick / 2), Offset(r, r), Offset(end, r), thick, StrokeCap.Round)
+            }
+            // Each player's coin rolls out as far as their score.
+            translate(end, r) { rotate((end - r) / r * 57.3f, Offset.Zero) { coin(Coin.of(color), Offset.Zero, r * 0.88f, outline = true) } }
         }
     }
 }
@@ -440,7 +453,7 @@ private fun Standing(seat: Seat, place: Int, you: Boolean, best: Int, order: Int
 @Composable
 fun EndedScreen(why: Refusal?, onHome: () -> Unit) {
     val tone = LocalTone.current
-    Page(Modifier.background(tone.back), bottom = { BigButton("OK", onClick = onHome) }) {
+    PaperPage(bottom = { BigButton("OK", onClick = onHome) }) {
         val (title, about) = when (why) {
             Refusal.FULL -> "That game is full" to "Up to ${Host.MAX_PLAYERS} people can play at once."
             Refusal.DIFFERENT_VERSION -> "Different versions" to "Every phone needs the same version of Quid. Install the newest one on them all."

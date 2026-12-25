@@ -23,6 +23,9 @@
   a long-distance edition only needs another kind of `Wire`.
 - **Everyone's own look.** A `Style` is kept on each phone and never sent to the others. Players' colours are the exception:
   they're the same on every phone, so the room can see who has buzzed.
+- **The look is money.** Every subject is a banknote of its own: a colour, a second ink, an engraved pattern (`Engraving.kt`)
+  and a picture that moves (`Emblems.kt`), all drawn by the app. Coins are struck in `Metal.kt`. They're invented, and nothing
+  is copied from real currency.
 - **Movement.** Springs, haptics and sound live in `Motion.kt` and `Feel.kt`, in the style of Sonus and Filex.
 - **No repeats for anyone.** Phones share what each player has seen, and `Picker` only uses questions that are new to
   everyone. When those run out, it uses the ones seen longest ago. The host sends the question itself, so phones with

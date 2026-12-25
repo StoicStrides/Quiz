@@ -4,12 +4,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -29,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,14 +39,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,16 +85,69 @@ fun Page(
     if (pinned != null) Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 14.dp), content = pinned)
 }
 
+/**
+ * Something solid that stands [deep] above the page, with a thicker edge at the foot of it. It goes down when it's
+ * pressed, and stays down for as long as [down] says so.
+ */
+@Composable
+fun Raised(
+    modifier: Modifier, face: Brush, edge: Color, press: Press, deep: Dp = 5.dp, down: Boolean = false, border: Color = Color.Transparent,
+    shape: Shape = Corner, content: @Composable BoxScope.() -> Unit,
+) {
+    val sink = press.sink(down)
+    val focused by press.source.collectIsFocusedAsState()
+    val ring = LocalTone.current.ink
+    Box(
+        modifier.drawWithCache {
+            val side = deep.toPx()
+            val outline = shape.createOutline(Size(size.width, size.height - side), layoutDirection, this)
+            val line = Stroke(1.5.dp.toPx())
+            onDrawBehind {
+                val at = side * sink.value
+                translate(0f, side) { drawOutline(outline, edge) }
+                if (at < side * 0.5f) for (step in 1..3) translate(0f, at + (side - at) * step / 4) { drawOutline(outline, edge) }
+                translate(0f, at) {
+                    drawOutline(outline, face)
+                    if (border != Color.Transparent) drawOutline(outline, border, style = line)
+                    // For anyone who's using a keyboard.
+                    if (focused) drawOutline(outline, ring, style = Stroke(4.dp.toPx()))
+                }
+            }
+        }.padding(bottom = deep).graphicsLayer { translationY = sink.value * deep.toPx() }.clip(shape),
+        content = content, propagateMinConstraints = true,
+    )
+}
+
+/** The metal of [look], with a streak of light that moves as the phone leans. */
+fun struck(look: Coin): Brush {
+    val at = 0.46f + (Tilt.x * 0.4f).coerceIn(-0.3f, 0.3f)
+    return Brush.linearGradient(
+        0f to lerp(look.face, Color.White, 0.22f), at - 0.15f to look.face, at to lerp(look.face, Color.White, 0.42f), at + 0.15f to look.face,
+        1f to lerp(look.face, look.edge, 0.3f), start = Offset.Zero, end = Offset.Infinite,
+    )
+}
+
+/** The main thing to press on any screen. It's struck out of the same metal as this phone's coins. */
 @Composable
 fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val tone = LocalTone.current
-    val press = rememberPress()
-    Button(
-        { Feel.tap(); onClick() }, press.shrink().then(modifier).fillMaxWidth().heightIn(min = 62.dp), enabled, shape = Corner,
-        colors = ButtonDefaults.buttonColors(tone.ink, tone.back, tone.ink.copy(alpha = 0.14f), tone.ink.copy(alpha = 0.6f)),
-        interactionSource = press.source,
-    ) { Text(text, fontSize = 21.sp, fontWeight = FontWeight.W700) }
+    val look = tone.coin()
+    val press = rememberPress(1f)
+    val face = if (enabled) struck(look) else SolidColor(tone.ink.copy(alpha = 0.12f))
+    Raised(
+        modifier.fillMaxWidth().clip(Corner).clickable(press.source, null, enabled, role = Role.Button) { Feel.tap(); onClick() },
+        face, if (enabled) look.edge else Color.Transparent, press, deep = 6.dp, down = !enabled,
+    ) {
+        Box(Modifier.heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
+            Text(text, color = if (enabled) Ink else tone.ink.copy(alpha = 0.6f), fontSize = 22.sp, fontWeight = FontWeight.W900, textAlign = TextAlign.Center)
+        }
+    }
 }
+
+/** A [Page] on Quid's own paper. */
+@Composable
+fun PaperPage(bottom: @Composable ColumnScope.() -> Unit, pinned: (@Composable ColumnScope.() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit) =
+    Paper { Page(bottom = bottom, pinned = pinned, top = top) }
 
 @Composable
 fun QuietButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -112,16 +176,15 @@ private fun <T> OneRow(options: List<Pair<T, String>>, chosen: T, onChoose: (T) 
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         for ((value, label) in options) {
             val on = value == chosen
-            val press = rememberPress(0.92f)
-            val fill by animateColorAsState(if (on) tone.ink else tone.ink.copy(alpha = 0f), tween(180), label = "fill")
-            Surface(
-                press.shrink().weight(1f).clip(Corner).selectable(on, press.source, LocalIndication.current, role = Role.RadioButton) { Feel.toggle(true); onChoose(value) },
-                shape = Corner, color = fill,
-                contentColor = if (on) tone.back else tone.ink,
-                border = BorderStroke(1.5.dp, if (on) tone.ink else tone.ink.copy(alpha = 0.3f)),
+            // Like the buttons on an old radio: the one that's chosen stays in.
+            val press = rememberPress(1f)
+            val fill by animateColorAsState(if (on) tone.ink else tone.slab, tween(180), label = "fill")
+            Raised(
+                Modifier.weight(1f).clip(Corner).selectable(on, press.source, null, role = Role.RadioButton) { Feel.toggle(true); onChoose(value) },
+                SolidColor(fill), if (on) Color.Transparent else tone.lip(tone.slab), press, deep = 4.dp, down = on,
             ) {
-                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 8.dp), Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Box(Modifier.heightIn(min = 46.dp).padding(horizontal = 6.dp, vertical = 7.dp), Alignment.Center) {
+                    Text(label, color = if (on) tone.back else tone.ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
         }

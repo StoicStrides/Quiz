@@ -4,8 +4,8 @@ import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,31 +14,33 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import app.quid.core.Category
-import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 /** Off when Android's "Remove animations" is on, or when it's chosen here. Then everything simply appears where it belongs. */
 object Motion {
@@ -56,6 +58,13 @@ object Motion {
 /** Gives a little under the finger, and springs back. The same spring as in Sonus. */
 class Press(val source: MutableInteractionSource, private val scale: () -> Float) {
     fun shrink() = Modifier.graphicsLayer { val s = scale(); scaleX = s; scaleY = s }
+
+    /** From 0, standing up, to 1 when it's pressed right in or is being held [down]. */
+    @Composable
+    fun sink(down: Boolean): State<Float> {
+        val pressed by source.collectIsPressedAsState()
+        return animateFloatAsState(if (down || pressed) 1f else 0f, Motion.spring(0.5f, 1_400f), label = "sink")
+    }
 }
 
 @Composable
@@ -94,6 +103,25 @@ fun Modifier.pop(on: Boolean): Modifier {
     return graphicsLayer { scaleX = s.value; scaleY = s.value }
 }
 
+/** A streak of light runs across when [on] becomes true. */
+@Composable
+fun Modifier.glint(on: Boolean): Modifier {
+    val t = remember { Animatable(1f) }
+    LaunchedEffect(on) {
+        if (!on || Motion.reduced) return@LaunchedEffect
+        t.snapTo(0f)
+        t.animateTo(1f, tween(620, delayMillis = 60, easing = Motion.Swoop))
+    }
+    return drawWithContent {
+        drawContent()
+        if (t.value < 1f) {
+            val x = size.width * (t.value * 1.7f - 0.35f)
+            val wide = size.height * 1.1f
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.8f), Color.Transparent), Offset(x - wide / 2, 0f), Offset(x + wide / 2, size.height * 0.5f)))
+        }
+    }
+}
+
 /** Shakes its head when [on] becomes true. */
 @Composable
 fun Modifier.shake(on: Boolean): Modifier {
@@ -126,15 +154,6 @@ fun Modifier.flood(color: Color, middle: Boolean = false): Modifier {
     }
 }
 
-/** The twelve-sided outline of the coin in the icon, one unit from the middle to each corner. */
-private val coin = Path().apply {
-    for (k in 0 until 12) {
-        val a = (15 + 30 * k) * PI.toFloat() / 180f
-        if (k == 0) moveTo(sin(a), -cos(a)) else lineTo(sin(a), -cos(a))
-    }
-    close()
-}
-
 private val star = Path().apply {
     for (k in 0 until 10) {
         val a = k * PI.toFloat() / 5f
@@ -142,25 +161,6 @@ private val star = Path().apply {
         if (k == 0) moveTo(r * sin(a), -r * cos(a)) else lineTo(r * sin(a), -r * cos(a))
     }
     close()
-}
-
-/** A coin seen as it turns: [turn] 0 is face on, and a quarter turn is edge on. */
-fun DrawScope.coin(look: Coin, middle: Offset, radius: Float, turn: Float = 0f, alpha: Float = 1f, outline: Boolean = false) {
-    val face = cos(turn)
-    val wide = abs(face).coerceAtLeast(0.06f)
-    translate(middle.x, middle.y) {
-        if (outline) scale(radius * 1.05f * wide + radius * 0.04f, radius * 1.09f, Offset.Zero) { drawPath(coin, Ink, alpha) }
-        translate(sin(turn) * radius * 0.1f, 0f) { scale(radius * wide, radius, Offset.Zero) { drawPath(coin, look.edge, alpha) } }
-        scale(radius * wide, radius, Offset.Zero) { drawPath(coin, look.face, alpha) }
-        scale(radius * 0.62f * wide, radius * 0.62f, Offset.Zero) { drawPath(coin, Cream, alpha) }
-    }
-}
-
-/** The edge of a coin that's standing [deep] above what it's on. */
-fun DrawScope.coinSide(look: Coin, middle: Offset, radius: Float, deep: Float) {
-    fun at(y: Float, r: Float, color: Color) = translate(middle.x, middle.y + y) { scale(r, r, Offset.Zero) { drawPath(coin, color) } }
-    at(deep, radius * 1.09f, Ink)
-    for (step in 8 downTo 0) at(deep * step / 8, radius, look.edge)
 }
 
 /** A handful of coins, or whatever this phone throws. Hold one of these, and call [from] when there's something to celebrate. */

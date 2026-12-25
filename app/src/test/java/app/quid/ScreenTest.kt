@@ -3,6 +3,15 @@ package app.quid
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -159,14 +168,37 @@ class ScreenTest {
         for (n in 1..2) { rule.mainClock.advanceTimeBy(160); shoot("buzz-$n") }
     }
 
+    /** Each subject's picture, at a few moments. */
+    @Test fun `pictures of the subjects`() {
+        val folder = File("build/screens").apply { mkdirs() }
+        rule.setContent {
+            Look(Style(), false) {
+                val tone = LocalTone.current
+                Column {
+                    for (row in Category.entries.chunked(2)) Row {
+                        for (c in row) Box(Modifier.background(tone.color(c)).size(205.dp, 176.dp)) {
+                            Emblem(c, tone.inks(c), mutableFloatStateOf(STILL + 0.35f), Modifier.size(172.dp))
+                            Emblem(c, tone.inks(c), mutableFloatStateOf(STILL + 2.4f), Modifier.align(Alignment.BottomEnd).size(48.dp))
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val view = rule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+        File(folder, "subjects.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** A few phones in the same room, each with a look of its own. */
     @Test fun `pictures of different styles`() {
         val folder = File("build/screens").apply { mkdirs() }
         val styles = listOf(
-            Style(Mode.LIGHT, Palette.SOFT, fill = Fill.FULL, metal = Metal.SILVER, corners = Corners.ROUND),
+            Style(Mode.LIGHT, Palette.SOFT, backdrop = Backdrop.RAYS, metal = Metal.SILVER, corners = Corners.ROUND),
             Style(Mode.BLACK, Palette.CLEAR, metal = Metal.COPPER, corners = Corners.SQUARE),
             Style(Mode.DARK, Palette.OWN, hue = 285f, fill = Fill.FULL, metal = Metal.OWN),
-            Style(Mode.LIGHT, Palette.OWN, hue = 20f, fill = Fill.PLAIN, metal = Metal.SUBJECT, letters = Letters.PHONE),
+            Style(Mode.LIGHT, Palette.OWN, hue = 20f, fill = Fill.PLAIN, backdrop = Backdrop.DOTS, metal = Metal.SUBJECT, letters = Letters.PHONE),
         )
         var at by mutableStateOf(0 to 0)
         rule.setContent {

@@ -48,7 +48,7 @@ class Store(private val context: Context) {
                 horn = pick("horn", Horn.BUZZ),
                 style = Style().run {
                     Style(
-                        pick("mode", mode), pick("palette", palette), prefs.getFloat("hue", hue), pick("fill", fill), pick("metal", metal),
+                        pick("mode", mode), pick("palette", palette), prefs.getFloat("hue", hue), pick("fill", fill), pick("backdrop", backdrop), pick("metal", metal),
                         pick("moves", moves), pick("shower", shower), pick("corners", corners), pick("letters", letters),
                     )
                 },
@@ -64,7 +64,7 @@ class Store(private val context: Context) {
             .putInt("vibration", value.vibration)
             .putBoolean("sounds", value.sounds)
             .putString("horn", value.horn.name)
-            .apply { value.style.run { listOf("mode" to mode, "palette" to palette, "fill" to fill, "metal" to metal, "moves" to moves, "shower" to shower, "corners" to corners, "letters" to letters) }.forEach { (key, chosen) -> putString(key, chosen.name) } }
+            .apply { value.style.run { listOf("mode" to mode, "palette" to palette, "fill" to fill, "backdrop" to backdrop, "metal" to metal, "moves" to moves, "shower" to shower, "corners" to corners, "letters" to letters) }.forEach { (key, chosen) -> putString(key, chosen.name) } }
             .putFloat("hue", value.style.hue)
             .apply()
 

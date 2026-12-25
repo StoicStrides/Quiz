@@ -1,31 +1,32 @@
 package app.quid
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -40,9 +41,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -59,6 +67,7 @@ import app.quid.core.Category
 import app.quid.core.Host
 import app.quid.core.Level
 import java.util.Locale
+import kotlin.math.PI
 import kotlinx.coroutines.delay
 
 fun Int.grouped(): String = String.format(Locale.UK, "%,d", this)
@@ -66,8 +75,7 @@ fun Int.grouped(): String = String.format(Locale.UK, "%,d", this)
 @Composable
 fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices) -> Unit, onStart: () -> Unit, onAbout: () -> Unit) {
     val tone = LocalTone.current
-    Page(
-        Modifier.background(tone.back),
+    PaperPage(
         bottom = { QuietButton("Settings", Modifier.align(Alignment.CenterHorizontally), onAbout) },
         pinned = {
             val named = choices.way == Way.SOLO || choices.name.isNotBlank()
@@ -96,7 +104,7 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
             },
             color = tone.soft,
         )
-        Column(Modifier.padding(top = 18.dp)) { OneOf(Way.entries.map { it to it.title }, choices.way) { onChoose(choices.copy(way = it)) } }
+        Box(Modifier.padding(top = 16.dp)) { Ways(choices.way) { onChoose(choices.copy(way = it)) } }
         if (choices.way != Way.SOLO) {
             Heading("Your name")
             NameField(choices.name) { onChoose(choices.copy(name = it)) }
@@ -106,7 +114,7 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                 "The host picks the subjects and starts the game. Everyone gets the same question, and the first to buzz gets to answer.",
                 Modifier.padding(top = 18.dp), color = tone.soft,
             )
-            return@Page
+            return@PaperPage
         }
         val all = choices.categories.size == Category.entries.size
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
@@ -115,12 +123,12 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                 onChoose(choices.copy(categories = if (all) emptySet() else Category.entries.toSet()))
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             val across = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
-            for (pair in Category.entries.chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (pair in Category.entries.chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 for (category in pair) {
                     val on = category in choices.categories
-                    Pick(category.title, tone.color(category), Ink, on, Modifier.weight(1f)) {
+                    Subject(category, on, Modifier.weight(1f)) {
                         onChoose(choices.copy(categories = if (on) choices.categories - category else choices.categories + category))
                     }
                 }
@@ -132,7 +140,7 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
             for (some in Level.entries.chunked(if (stacked) 1 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (level in some) {
                     val on = level in choices.levels
-                    Pick(level.title, tone.ink, tone.back, on, Modifier.weight(1f)) {
+                    Hardness(level, on, Modifier.weight(1f)) {
                         onChoose(choices.copy(levels = if (on) choices.levels - level else choices.levels + level))
                     }
                 }
@@ -145,24 +153,77 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
     }
 }
 
-/** The letters drop in one after another. Tap them and they do it again. */
+/** The coin from the icon is the Q. Tap it and it spins, and the letters drop in again. */
 @Composable
 private fun Title() {
     var drops by rememberSaveable { mutableIntStateOf(0) }
+    val tone = LocalTone.current
+    val look = tone.coin()
+    val spin = remember(drops) { Animatable(if (Motion.reduced) 0f else 6 * PI.toFloat()) }
+    LaunchedEffect(drops) { spin.animateTo(0f, Motion.spring(0.8f, 22f)) }
     Row(
-        Modifier.offset(x = (-4).dp).clickable(remember { MutableInteractionSource() }, null) { Feel.toggle(true); drops++ }
+        Modifier.clickable(remember { MutableInteractionSource() }, null) { Feel.toggle(true); drops++ }
             .clearAndSetSemantics { heading(); contentDescription = "Quid" },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        "Quid".forEachIndexed { i, letter ->
+        Canvas(Modifier.size(104.dp)) {
+            val at = Offset(size.width * 0.46f, size.height * 0.47f)
+            val r = size.width * 0.41f
+            coin(look, at, r, spin.value, outline = true, letter = true)
+        }
+        "uid".forEachIndexed { i, letter ->
             val y = remember(drops) { Animatable(if (Motion.reduced) 0f else -1f) }
             LaunchedEffect(drops) {
-                delay(60L * i)
+                delay(90L * (i + 1))
                 y.animateTo(0f, Motion.spring(0.42f, 260f))
             }
             Text(
                 "$letter", Modifier.graphicsLayer { translationY = y.value * 46.dp.toPx(); rotationZ = y.value * if (i % 2 == 0) 9f else -9f },
-                fontSize = 92.sp, lineHeight = 92.sp, fontWeight = FontWeight.W900, letterSpacing = (-3).sp,
+                fontSize = 104.sp, lineHeight = 104.sp, fontWeight = FontWeight.W900, letterSpacing = (-3).sp, softWrap = false,
+                style = LocalTextStyle.current.copy(shadow = Shadow(look.face, Offset(with(LocalDensity.current) { 3.5.dp.toPx() }, with(LocalDensity.current) { 3.5.dp.toPx() }), 0.01f)),
             )
+        }
+    }
+}
+
+/** Playing alone, on this phone's game, or on someone else's. */
+@Composable
+private fun Ways(chosen: Way, onChoose: (Way) -> Unit) {
+    val tone = LocalTone.current
+    val look = tone.coin()
+    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(9.dp)) {
+        for (way in Way.entries) {
+            val on = way == chosen
+            val press = rememberPress(1f)
+            val lively by animateFloatAsState(if (on) 1f else 0f, Motion.spring(0.45f, 260f), label = "way")
+            Raised(
+                Modifier.weight(1f).clip(Corner).selectable(on, press.source, null, role = Role.RadioButton) { Feel.toggle(true); onChoose(way) },
+                SolidColor(if (on) tone.ink else tone.slab), if (on) Color.Transparent else tone.lip(tone.slab), press, deep = 5.dp, down = on,
+            ) {
+                Column(Modifier.padding(top = 9.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val line = if (on) tone.back else tone.ink
+                    Canvas(Modifier.size(72.dp, 42.dp)) {
+                        val r = 15.dp.toPx() * (0.92f + 0.16f * lively)
+                        val turn = (1 - lively) * PI.toFloat() * if (on) 1f else 0f
+                        when (way) {
+                            Way.SOLO -> coin(look, center, r, turn, outline = true)
+                            Way.HOST -> {
+                                for (k in 1..2) for (side in listOf(-1f, 1f)) drawArc(
+                                    line, if (side > 0) -42f else 138f, 84f, false, Offset(center.x - r - k * 7.dp.toPx(), center.y - r - k * 7.dp.toPx()),
+                                    Size((r + k * 7.dp.toPx()) * 2, (r + k * 7.dp.toPx()) * 2), if (k == 1) 0.9f else 0.45f, Stroke(2.6.dp.toPx(), cap = StrokeCap.Round),
+                                )
+                                coin(look, center, r, turn, outline = true)
+                            }
+                            Way.JOIN -> {
+                                val apart = 17.dp.toPx() - 5.dp.toPx() * lively
+                                coin(look, Offset(center.x - apart, center.y), r * 0.92f, turn, outline = true)
+                                coin(look, Offset(center.x + apart, center.y), r * 0.92f, turn, outline = true)
+                            }
+                        }
+                    }
+                    Text(way.title, color = line, fontSize = 18.sp, fontWeight = FontWeight.W900, softWrap = false)
+                }
+            }
         }
     }
 }
@@ -174,7 +235,7 @@ private fun NameField(name: String, onName: (String) -> Unit) {
     val focus = LocalFocusManager.current
     BasicTextField(
         text, { text = it.take(Host.MAX_NAME); onName(text) },
-        Modifier.fillMaxWidth().border(1.5.dp, tone.ink.copy(alpha = 0.3f), Corner).padding(horizontal = 16.dp, vertical = 14.dp)
+        Modifier.fillMaxWidth().clip(Corner).background(tone.slab).border(2.dp, tone.ink.copy(alpha = 0.35f), Corner).padding(horizontal = 16.dp, vertical = 14.dp)
             .semantics { contentDescription = "Your name" },
         singleLine = true, cursorBrush = SolidColor(tone.ink),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = tone.ink, fontSize = 20.sp, fontWeight = FontWeight.W700),
@@ -183,21 +244,58 @@ private fun NameField(name: String, onName: (String) -> Unit) {
     )
 }
 
-/** A subject or a level, which can be on or off whatever the others are. */
+/** A subject. It stands up in full colour when it's in, and lies flat and pale when it isn't. */
 @Composable
-private fun Pick(title: String, color: Color, onColor: Color, on: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+private fun Subject(category: Category, on: Boolean, modifier: Modifier, onToggle: () -> Unit) {
     val tone = LocalTone.current
-    val ink = if (on) onColor else tone.soft
-    val press = rememberPress(0.93f)
-    val fill by animateColorAsState(color.copy(alpha = if (on) 1f else 0f), tween(200), label = "fill")
-    Surface(
-        modifier.then(press.shrink()).clip(Corner).toggleable(on, press.source, LocalIndication.current, role = Role.Checkbox) { Feel.toggle(it); onToggle() },
-        shape = Corner, color = fill, contentColor = ink,
-        border = BorderStroke(1.5.dp, if (on) color else tone.ink.copy(alpha = 0.3f)),
+    val color = tone.color(category)
+    val press = rememberPress(1f)
+    val lit by animateFloatAsState(if (on) 1f else 0f, Motion.spring(0.5f, 300f), label = "lit")
+    // Its picture plays for a moment when it's put in.
+    val play = remember { Animatable(0f) }
+    LaunchedEffect(on) { if (on && !Motion.reduced) { play.snapTo(0f); play.animateTo(1f, tween(2_400, easing = LinearEasing)) } }
+    val shown = lit.coerceIn(0f, 1f)
+    val face = lerp(tone.slab, color, shown)
+    val inks = tone.inks(category, color)
+    val pale = Inks(lerp(tone.slab, tone.ink, 0.42f), lerp(tone.slab, tone.ink, 0.25f), lerp(tone.slab, tone.ink, 0.08f), lerp(tone.slab, tone.ink, 0.18f))
+    Raised(
+        modifier.clip(Corner).toggleable(on, press.source, null, role = Role.Checkbox) { Feel.toggle(it); onToggle() },
+        Brush.linearGradient(listOf(lerp(face, Color.White, 0.28f * shown), face, lerp(face, inks.pop, 0.22f * shown))), if (on) tone.lip(color) else Color.Transparent, press, deep = 5.dp, down = !on,
+        border = if (on) Color.Transparent else tone.ink.copy(alpha = 0.18f),
     ) {
-        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), fontWeight = FontWeight.W700)
-            if (on) Tick(ink, 16.dp)
+        Box(Modifier.heightIn(min = 84.dp)) {
+            if (tone.style.backdrop != Backdrop.PLAIN) Canvas(Modifier.matchParentSize()) {
+                val middle = Offset(size.width - 34.dp.toPx(), size.height * 0.56f)
+                for (k in 1..9) drawCircle(inks.deep, k * 9.dp.toPx(), middle, 0.17f * shown, Stroke(1.dp.toPx()))
+            }
+            Canvas(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp).size(70.dp).graphicsLayer { val s = 0.86f + 0.14f * lit; scaleX = s; scaleY = s }) {
+                emblem(category, Inks(lerp(pale.deep, inks.deep, shown), lerp(pale.mid, inks.mid, shown), lerp(pale.light, inks.light, shown), lerp(pale.pop, inks.pop, shown)), STILL + play.value * 2.4f)
+            }
+            Text(
+                category.title.replace(" & ", " &\n"), Modifier.align(Alignment.CenterStart).padding(start = 13.dp, end = 72.dp, top = 8.dp, bottom = 8.dp),
+                color = if (on) Ink else tone.soft, fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.W900,
+            )
+        }
+    }
+}
+
+/** A level, with as many coins as it's hard. */
+@Composable
+private fun Hardness(level: Level, on: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    val tone = LocalTone.current
+    val press = rememberPress(1f)
+    Raised(
+        modifier.clip(Corner).toggleable(on, press.source, null, role = Role.Checkbox) { Feel.toggle(it); onToggle() },
+        SolidColor(if (on) tone.ink else tone.slab), if (on) Color.Transparent else tone.lip(tone.slab), press, deep = 4.dp, down = on,
+    ) {
+        Column(Modifier.heightIn(min = 58.dp).padding(vertical = 8.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            val look = tone.coin()
+            Canvas(Modifier.size(56.dp, 17.dp)) {
+                val r = size.height / 2
+                val n = level.ordinal + 1
+                for (k in 0 until n) coin(look, Offset(center.x + (k - (n - 1) / 2f) * r * 1.7f, r), r * 0.88f, alpha = if (on) 1f else 0.55f, outline = on)
+            }
+            Text(level.title, color = if (on) tone.back else tone.ink, fontWeight = FontWeight.W700)
         }
     }
 }
@@ -228,16 +326,16 @@ fun AboutScreen(
 ) {
     val tone = LocalTone.current
     var asking by remember { mutableStateOf(false) }
-    Page(Modifier.background(tone.back), bottom = { BigButton("Done", onClick = onBack) }) {
+    PaperPage(bottom = { BigButton("Done", onClick = onBack) }) {
         Text("Settings", Modifier.semantics { heading() }, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.W900)
-        val press = rememberPress(0.96f)
-        Surface({ Feel.tap(); onLook() }, press.shrink().fillMaxWidth().padding(top = 18.dp), shape = Corner, color = tone.slab, contentColor = tone.ink, interactionSource = press.source) {
+        val press = rememberPress(1f)
+        val look = tone.coin()
+        Raised(Modifier.fillMaxWidth().padding(top = 18.dp).clip(Corner).clickable(press.source, null, role = Role.Button) { Feel.tap(); onLook() }, SolidColor(tone.slab), tone.lip(tone.slab), press) {
             Row(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                val look = tone.coin()
-                Canvas(Modifier.size(44.dp)) { coin(look, center, size.width * 0.44f, outline = true) }
+                Canvas(Modifier.size(58.dp)) { coin(look, center, size.width * 0.43f, outline = true) }
                 Column(Modifier.weight(1f)) {
-                    Text("Make it yours", fontSize = 19.sp, fontWeight = FontWeight.W700)
-                    Text("Themes, colours, movement and your buzzer", color = tone.soft)
+                    Text("Make it yours", fontSize = 20.sp, fontWeight = FontWeight.W900)
+                    Text("Themes, colours, patterns, movement and your buzzer", color = tone.soft)
                 }
             }
         }

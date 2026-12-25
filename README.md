@@ -46,6 +46,8 @@ Vibration and sounds are in **Settings**. Quid also follows Android's "Remove an
   is only the game's number and a random one that's new for each game. The host's phone is told each player's name and which
   questions they've seen, and forgets them when the game closes.
 - "Nearby devices" is only asked for when you host or join a game. Quid tells Android that it doesn't use it for location.
+- Coins catch the light as you tilt the phone. That comes from the gravity sensor, which needs no permission, and is only
+  used for drawing.
 - What you've seen and what you've removed stays in the app's private folder. Android's cloud backup is turned off.
 
 ## The questions

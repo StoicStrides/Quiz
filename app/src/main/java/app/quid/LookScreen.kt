@@ -3,6 +3,7 @@ package app.quid
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +17,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.quid.core.Category
@@ -61,7 +63,7 @@ fun LookScreen(choices: Choices, onChoose: (Choices) -> Unit, onBack: () -> Unit
     fun set(value: Style) = onChoose(choices.copy(style = value))
 
     CoinShower(coins) {
-        Column(Modifier.fillMaxSize().background(tone.back).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Paper { Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
                 Text("Make it yours", Modifier.semantics { heading() }, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.W900)
                 Text("Only this phone changes.", Modifier.padding(top = 2.dp, bottom = 12.dp), color = tone.soft)
@@ -80,6 +82,8 @@ fun LookScreen(choices: Choices, onChoose: (Choices) -> Unit, onBack: () -> Unit
                     Heading("Your colour")
                     HueBar(style.hue) { set(style.copy(hue = it)) }
                 }
+                Heading("Pattern")
+                OneOf(Backdrop.entries.map { it to it.title }, style.backdrop) { set(style.copy(backdrop = it)) }
                 Heading("Behind a question")
                 OneOf(Fill.entries.map { it to it.title }, style.fill) { set(style.copy(fill = it)) }
                 Heading("Coin and buzzer")
@@ -100,7 +104,7 @@ fun LookScreen(choices: Choices, onChoose: (Choices) -> Unit, onBack: () -> Unit
                 }
             }
             BigButton("Done", Modifier.widthIn(max = 560.dp).padding(horizontal = 20.dp, vertical = 14.dp), onClick = onBack)
-        }
+        } }
     }
 }
 
@@ -109,38 +113,36 @@ fun LookScreen(choices: Choices, onChoose: (Choices) -> Unit, onBack: () -> Unit
 private fun Preview(category: Category, modifier: Modifier, onTap: () -> Unit) {
     val tone = LocalTone.current
     val color = tone.color(category)
+    val ground = tone.ground(color)
+    val inks = tone.inks(category, color)
+    val drift = rememberDrift()
     val press = rememberPress(0.97f)
-    Surface(
-        onTap, press.shrink().then(modifier).fillMaxWidth().border(1.5.dp, tone.ink.copy(alpha = 0.2f), Corner),
-        shape = Corner, color = Color.Transparent, contentColor = tone.ink, interactionSource = press.source,
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    Box(
+        press.shrink().then(modifier).fillMaxWidth().clip(Corner).flood(ground).border(2.dp, tone.ink.copy(alpha = 0.25f), Corner)
+            .clickable(press.source, null, onClick = onTap).onSizeChanged { size = it },
     ) {
-        Column(Modifier.flood(tone.ground(color)).padding(16.dp)) {
+        Engraving(category, ground, inks, drift) { Offset(size.width * 0.5f, size.height * 0.5f) }
+        Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(category.title, fontWeight = FontWeight.W700)
+                Text(category.title, fontSize = 20.sp, fontWeight = FontWeight.W900)
                 Text("Tap me", fontWeight = FontWeight.W700)
             }
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp).clip(CircleShape).background(tone.accent(color).copy(alpha = 0.2f))) {
-                Box(Modifier.fillMaxWidth(0.6f).height(8.dp).clip(CircleShape).background(tone.accent(color)))
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) {
-                    listOf("Like this", "Or like that").forEachIndexed { i, text ->
-                        Surface(Modifier.fillMaxWidth(), shape = Corner, color = if (i == 0) tone.ink else tone.slab, contentColor = if (i == 0) tone.back else tone.ink) {
-                            Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                                Box(Modifier.size(24.dp).clip(CircleShape).background(if (i == 0) Color.Transparent else tone.accent(color)), Alignment.Center) {
-                                    if (i == 0) Tick(tone.back, 18.dp) else Text("2", color = tone.onAccent(color), fontWeight = FontWeight.W900, fontSize = 14.sp)
-                                }
-                                Text(text, fontWeight = FontWeight.W700)
-                            }
-                        }
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Emblem(category, inks, drift, Modifier.size(104.dp))
                 val look = tone.coin(color)
-                Canvas(Modifier.size(92.dp)) {
+                Canvas(Modifier.weight(1f).height(104.dp)) {
+                    val r = 38.dp.toPx()
                     val at = Offset(center.x, center.y - 4.dp.toPx())
-                    coin(look, at, size.width * 0.42f, outline = true)
-                    coinSide(look, at, size.width * 0.42f, 8.dp.toPx())
-                    coin(look, at, size.width * 0.42f)
+                    coin(look, at, r, outline = true)
+                    coinSide(look, at, r, 9.dp.toPx())
+                    coin(look, at, r)
+                }
+                Column(Modifier.width(118.dp), Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.fillMaxWidth().clip(Corner).background(struck(look)).heightIn(min = 44.dp), Alignment.Center) { Tick(Ink, 22.dp) }
+                    Box(Modifier.fillMaxWidth().clip(Corner).background(tone.slab).heightIn(min = 44.dp), Alignment.CenterStart) {
+                        Box(Modifier.background(tone.accent(color)).size(40.dp, 44.dp), Alignment.Center) { Text("2", color = tone.onAccent(color), fontSize = 20.sp, fontWeight = FontWeight.W900) }
+                    }
                 }
             }
         }

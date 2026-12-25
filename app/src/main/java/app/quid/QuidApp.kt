@@ -54,6 +54,7 @@ private data class Scene(val kind: String, val game: Game? = null, val view: Vie
 
 @Composable
 fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
+    Tilt.Watch(on = !Motion.calm && !Motion.reduced)
     var about by rememberSaveable { mutableStateOf(false) }
     var styling by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
