@@ -4,7 +4,7 @@ If a name comes out wrong, spell it in SAY the way it sounds.
 """
 import re
 
-SAY = {
+SAY = {"LEGO": "Lego", "IKEA": "Ikea", "TARDIS": "Tardis", 
     "WALL·E": "Wally", "Siân": "Sharn", "Saoirse": "Seersha", "Björk": "Byurk", "Beyoncé": "Beeyonsay", "Sade": "Sharday", "Hermione": "Hermyonee",
     "Nguyễn": "Nwen", "Goethe": "Gerta", "Van Gogh": "Van Goff", "van Gogh": "van Goff", "Milngavie": "Mulguy", "Cholmondeley": "Chumley", "Rihanna": "Reearna",
     "INXS": "in excess", "AC/DC": "A C D C", "R.E.M.": "R E M", "U2": "You Two", "UB40": "You B Forty", "a-ha": "ah hah", "A-ha": "ah hah", "BTS": "B T S", "ABBA": "Abba", "OMD": "O M D",
@@ -35,8 +35,9 @@ def easier(t):
     t = re.sub(r"\b([IVX]{2,}|(?<=Part )[IVX]|(?<=War )[IVX]|(?<=Episode )[IVX])\b", lambda m: CARD[roman(m[0]) - 1] if 0 < roman(m[0]) <= 20 else m[0], t)
     t = re.sub(r"\bNo\. ?(\d)", r"number \1", t)
     t = re.sub(r"\bvs?\. ", "versus ", t)
+    t = re.sub(r"\b(\d+)p\b", r"\1 pence", t)
     t = re.sub(r"^-(\d)", r"minus \1", t)
-    t = t.replace("&", "and").replace("4′33″", "four minutes thirty-three").replace("°", " degrees")
+    t = t.replace("&", "and").replace("4′33″", "four minutes thirty-three").replace("°C", " degrees").replace("°", " degrees")
     t = re.sub(r"\s*[\[(](.*?)[\])]", r", \1,", t)
     t = re.sub(r"[“”\"*_~^|]", "", t).replace("...", "").replace("…", "").replace("/", " ")
     t = re.sub(r"(\d)\s*[-–]\s*(\d)", r"\1 to \2", t)

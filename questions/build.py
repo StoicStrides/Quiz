@@ -5,6 +5,7 @@
 
 written.txt    written for Quid
 facts-*.txt    tables of facts, each of which makes a question
+easy.txt       more written for Quid, that anybody in the family might know. These and facts-easy.txt are all level 1
 made.tsv       made from open data, and only kept if Wikipedia backs them up. README.md here says how
 checked.tsv    the ones from OpenTriviaQA that were read and kept, some of them reworded
 levels.tsv     how hard the first, second and fourth of those are
@@ -86,7 +87,7 @@ def tables():
                     overlap = lambda o: plain(o) in plain(answer) or plain(answer) in plain(o)
                     others = [o for o in answers if not overlap(o)]
                     wrong = sorted(others, key=lambda o: sha(key + o))[:3]
-                yield key, category, sha(question)[:4], text, answer, wrong
+                yield key, category, sha(question)[:4], "1" if path.endswith("facts-easy.txt") else None, text, answer, wrong
 
 
 def years(right, key):
@@ -162,11 +163,12 @@ def texts_to_say(kept, sets):
 def main(folder, out):
     rows, seen = [], set()
 
-    for key, category, kind, q, a, wrong in tables():
-        rows.append((key, category, kind, None, q, a, wrong, None))
-    for line in lines("written.txt"):
-        category, q, a, wrong = line.split("|")
-        rows.append((sha(q), category, "-", None, q, a, wrong.split(" / "), None))
+    for key, category, kind, level, q, a, wrong in tables():
+        rows.append((key, category, kind, level, q, a, wrong, None))
+    for name, level in ("written.txt", None), ("easy.txt", "1"):
+        for line in lines(name):
+            category, q, a, wrong = line.split("|")
+            rows.append((sha(q), category, "-", level, q, a, wrong.split(" / "), None))
 
     listed = {r[0]: r for r in (l.split("\t") for l in lines("checked.tsv"))}
     for q, a, options in trivia(folder):

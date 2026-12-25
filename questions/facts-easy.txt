@@ -1,0 +1,98 @@
+# Ones that anybody in the family might know. All of these are level 1. Wrong answers come from the same line.
+@nat What noise does a {} make?
+cow=Moo; sheep=Baa; duck=Quack; pig=Oink; owl=Hoot; donkey=Hee-haw; snake=Hiss; cockerel=Cock-a-doodle-doo
+horse=Neigh; lion=Roar; bee=Buzz; frog=Croak; wolf=Howl; mouse=Squeak; turkey=Gobble
+@nat How many legs does a {} have?
+ant=6; horse=4; chicken=2; crab=10; butterfly=6; scorpion=8; ladybird=6; tortoise=4; lobster=10; penguin=2
+@nat Which animal lives in a {}?
+hive=Bee; kennel=Dog; stable=Horse; sty=Pig; web=Spider; hutch=Rabbit; coop=Chicken
+@nat What is a baby {} called?
+cat=Kitten; dog=Puppy; cow=Calf; sheep=Lamb; duck=Duckling; bear=Cub; kangaroo=Joey; chicken=Chick
+@nat Which animal is known for {}?
+having a long trunk=Elephant; its black and white stripes=Zebra; its very long neck=Giraffe; carrying its baby in a pouch=Kangaroo; building dams=Beaver; being the fastest on land=Cheetah; sleeping upside down=Bat; eating bamboo=Giant panda; changing colour=Chameleon; its prickly spines=Hedgehog
+@nat What group of animals does a {} belong to?
+frog=Amphibians; crocodile=Reptiles; salmon=Fish; eagle=Birds; whale=Mammals; butterfly=Insects; bat=Mammals; penguin=Birds; dolphin=Mammals; tortoise=Reptiles; ant=Insects; shark=Fish; human=Mammals; ostrich=Birds; lizard=Reptiles; toad=Amphibians; wasp=Insects; hedgehog=Mammals
+@foo What colour is a ripe {}?
+banana=Yellow; strawberry=Red; blueberry=Blue; lime=Green; satsuma=Orange; blackberry=Black
+@foo Which animal’s meat is called {}?
+pork=Pig; beef=Cow; mutton=Sheep; venison=Deer
+@foo Which meat is {} traditionally served with?
+mint sauce=Lamb; horseradish sauce=Beef; cranberry sauce=Turkey; apple sauce=Pork
+@foo Which fruit or vegetable is {} made from?
+cider=Apples; wine=Grapes; ketchup=Tomatoes; marmalade=Oranges; coleslaw=Cabbage; popcorn=Sweetcorn
+@gen What shape has {} sides?
+3=Triangle; 5=Pentagon; 6=Hexagon; 8=Octagon; 10=Decagon; 4=Square
+@gen How many sides does a {} have?
+rectangle=4; triangle=3; pentagon=5; hexagon=6; octagon=8; nonagon=9; decagon=10; pound coin=12
+@gen How many {}?
+days are in a week=7; years are in a decade=10; wheels does a tricycle have=3; vowels are in the alphabet=5; zeros are in one million=6; months are in a year=12; leaves are on a lucky clover=4; things are in a pair=2; colours are in a rainbow=7; millimetres are in a centimetre=10; inches are in a foot=12; items are in a dozen=12
+hours are in a day=24; minutes are in an hour=60; weeks are in a year=52; letters are in the English alphabet=26; days are in June=30; days are in August=31; degrees are in a right angle=90; seconds are in a minute=60; cards are in a pack, without the jokers=52; days are in December=31; days are in April=30
+years are in a century=100; grams are in a kilogram=1,000; days are in a normal year=365; days are in a leap year=366; pence are in a pound=100; metres are in a kilometre=1,000; centimetres are in a metre=100
+@gen What colour do you get by mixing {} paint?
+red and white=Pink; red and blue=Purple; black and white=Grey; red and yellow=Orange
+@gen What colour is {}?
+a UK post box=Red; a ruby=Red; an emerald=Green; the Incredible Hulk=Green; Shrek=Green; SpongeBob SquarePants=Yellow; Homer Simpson’s skin=Yellow; Paddington’s coat=Blue; a Smurf=Blue; Thomas the Tank Engine=Blue; the light that means stop=Red; the light that means go=Green; Rudolph’s nose=Red; the Pink Panther=Pink; Postman Pat’s van=Red; an amethyst=Purple; a traditional London taxi=Black; the ball that starts a game of pool=White; Peppa Pig’s dress=Red; grass=Green; a flamingo=Pink; a daffodil=Yellow; a crow=Black; Barney the dinosaur=Purple
+@gen Which month {}?
+has Christmas Day in it=December; is Halloween in=October; is Valentine’s Day in=February; has Bonfire Night in it=November; is St Patrick’s Day in=March; is the shortest of the year=February; starts the year=January; is Burns Night in=January; is St George’s Day in=April; comes after July=August; comes before June=May; comes after August=September
+@gen Who would you go to see {}?
+if you had toothache=Dentist; to have your eyes tested=Optician; if your pet was ill=Vet; to have your hair cut=Hairdresser; to buy a joint of beef=Butcher; to mend a leaking pipe=Plumber; to fix your car=Mechanic; to buy a fresh loaf of bread=Baker; to buy a bunch of roses=Florist; to rewire your house=Electrician; to collect a prescription=Pharmacist
+@gen Which sign of the zodiac is {}?
+the lion=Leo; the bull=Taurus; the twins=Gemini; the crab=Cancer; the fish=Pisces; the scales=Libra; the ram=Aries; the scorpion=Scorpio; the water carrier=Aquarius; the archer=Sagittarius
+@gen Which word finishes the saying “{}...”?
+A stitch in time saves=Nine; Too many cooks spoil the=Broth; The early bird catches the=Worm; When the cat’s away, the mice will=Play; Every cloud has a silver=Lining; A picture is worth a thousand=Words; Don’t put all your eggs in one=Basket; Birds of a feather flock=Together; You can’t teach an old dog new=Tricks; Let sleeping dogs=Lie; A rolling stone gathers no=Moss; People in glass houses shouldn’t throw=Stones; Rome wasn’t built in a=Day; Two wrongs don’t make a=Right; Curiosity killed the=Cat; An apple a day keeps the doctor=Away; Better late than=Never; There’s no use crying over spilt=Milk; Look before you=Leap; There’s no smoke without=Fire; Practice makes=Perfect; The proof of the pudding is in the=Eating; Where there’s a will, there’s a=Way; It’s raining cats and=Dogs; Out of sight, out of=Mind; All’s well that ends=Well; Don’t judge a book by its=Cover; Laughter is the best=Medicine; Money doesn’t grow on=Trees
+@geo Which country is famous for {}?
+kangaroos and koalas=Australia; pizza and pasta=Italy; tulips, clogs and windmills=Netherlands; maple syrup=Canada; tacos and sombreros=Mexico; haggis and bagpipes=Scotland; male voice choirs and leeks=Wales; sushi and sumo wrestling=Japan; flamenco dancing and paella=Spain; the Pyramids of Giza=Egypt; the Eiffel Tower=France; leprechauns and Guinness=Ireland; its Great Wall=China; the Taj Mahal=India; samba and the Rio carnival=Brazil; the haka=New Zealand; moussaka and the Parthenon=Greece; LEGO=Denmark; IKEA and ABBA=Sweden; the Kremlin=Russia
+@geo In which city would you find {}?
+Big Ben=London; the Eiffel Tower=Paris; the Colosseum=Rome; the Statue of Liberty=New York; the Golden Gate Bridge=San Francisco; the Brandenburg Gate=Berlin; the Acropolis=Athens; the Kremlin=Moscow; the White House=Washington D.C.; the statue of Christ the Redeemer=Rio de Janeiro; Buckingham Palace=London; the Burj Khalifa=Dubai; the Shard=London; the Arc de Triomphe=Paris; the Hollywood sign=Los Angeles; the Empire State Building=New York; St Mark’s Square and the Grand Canal=Venice; the Tower of London=London; the Trevi Fountain=Rome; the Louvre=Paris
+@geo On which continent is {}?
+Egypt=Africa; Brazil=South America; China=Asia; Germany=Europe; Canada=North America; Kenya=Africa; India=Asia; Argentina=South America; Mexico=North America; Spain=Europe; Japan=Asia; Nigeria=Africa; Peru=South America; Sweden=Europe; Thailand=Asia; South Africa=Africa; the Amazon rainforest=South America; the Sahara=Africa; Mount Everest=Asia; the USA=North America; Poland=Europe; Vietnam=Asia; Greece=Europe
+@geo Which country of the UK is {} in?
+Cardiff=Wales; Edinburgh=Scotland; Belfast=Northern Ireland; Manchester=England; Swansea=Wales; Glasgow=Scotland; Birmingham=England; Aberdeen=Scotland; Newry=Northern Ireland; Liverpool=England; Snowdon=Wales; Loch Ness=Scotland; Stonehenge=England; the Giant’s Causeway=Northern Ireland; the Isle of Skye=Scotland; Anglesey=Wales; Cornwall=England; Lough Neagh=Northern Ireland; the Peak District=England; Inverness=Scotland
+@his What is {} famous for?
+Guy Fawkes=Trying to blow up Parliament; Neil Armstrong=Walking on the Moon; William Shakespeare=Writing plays; Isaac Newton=Explaining gravity; Charles Darwin=The theory of evolution; Alexander Graham Bell=Inventing the telephone; Henry VIII=Having six wives; Robin Hood=Robbing the rich to give to the poor; Anne Frank=Writing a diary in hiding; Martin Luther King Jr.=His “I have a dream” speech; Marie Curie=Discovering radium; Christopher Columbus=Sailing to the Americas; Tutankhamun=His golden mask and tomb; Edmund Hillary=Climbing Mount Everest; Winston Churchill=Leading Britain in World War Two; George Stephenson=Building steam railways; Florence Nightingale=Nursing in the Crimean War; Rosa Parks=Refusing to give up her seat on a bus
+@his Which people {}?
+built the Pyramids of Giza=Egyptians; held the first Olympic Games=Greeks; built Hadrian’s Wall=Romans; sailed in longships=Vikings; built Machu Picchu=Incas; wrote in hieroglyphs on papyrus=Egyptians; watched gladiators in the Colosseum=Romans; raided the monastery at Lindisfarne in 793=Vikings; were ruled by pharaohs=Egyptians; built the Parthenon=Greeks; were ruled by Montezuma=Aztecs
+@sci Which planet {}?
+has the most famous rings=Saturn; is the largest=Jupiter; do we live on=Earth; is the hottest=Venus; is the furthest from the Sun=Neptune
+@sci Which part of the body {}?
+pumps blood=Heart; do you think with=Brain; do you breathe with=Lungs; does your food go to after you swallow it=Stomach; do you see with=Eyes; do you smell with=Nose; do you hear with=Ears; do you taste with=Tongue; bends in the middle of your arm=Elbow; bends in the middle of your leg=Knee; joins your foot to your leg=Ankle; joins your hand to your arm=Wrist
+@sci What does a {} measure?
+thermometer=Temperature; clock=Time; speedometer=Speed; ruler=Length; rain gauge=Rainfall; set of scales=Weight
+@sci Which season {}?
+comes after winter=Spring; comes after spring=Summer; comes after summer=Autumn; comes after autumn=Winter; do leaves fall from the trees in=Autumn; has the longest days=Summer; has the shortest days=Winter
+@mus Who sang {}?
+Dancing Queen=ABBA; I Will Survive=Gloria Gaynor; Livin’ on a Prayer=Bon Jovi; Sweet Caroline=Neil Diamond; Y.M.C.A.=Village People; Don’t Stop Me Now=Queen; We Are the Champions=Queen; Mamma Mia=ABBA; Stayin’ Alive=Bee Gees; Girls Just Want to Have Fun=Cyndi Lauper; Eye of the Tiger=Survivor; The Final Countdown=Europe; Take On Me=a-ha; 9 to 5=Dolly Parton; Jolene=Dolly Parton; Hound Dog=Elvis Presley; Jailhouse Rock=Elvis Presley; It’s Not Unusual=Tom Jones; Delilah=Tom Jones; Bat Out of Hell=Meat Loaf; Yesterday=The Beatles; I’m Still Standing=Elton John; Respect in 1967=Aretha Franklin
+Wannabe=Spice Girls; Angels=Robbie Williams; Wonderwall=Oasis; Shake It Off=Taylor Swift; My Heart Will Go On=Celine Dion; Happy, from Despicable Me 2=Pharrell Williams; Poker Face=Lady Gaga; Mr. Brightside=The Killers; Levitating=Dua Lipa; As It Was=Harry Styles; Espresso=Sabrina Carpenter; Perfect in 2017=Ed Sheeran; Baby in 2010=Justin Bieber; Skyfall=Adele; Let It Go in the film Frozen=Idina Menzel; I Want It That Way=Backstreet Boys; Bad Guy=Billie Eilish; Drivers License=Olivia Rodrigo; Can’t Stop the Feeling!=Justin Timberlake; Sk8er Boi=Avril Lavigne
+Merry Xmas Everybody=Slade; I Wish It Could Be Christmas Everyday=Wizzard; Last Christmas in 1984=Wham!; Fairytale of New York=The Pogues; Driving Home for Christmas=Chris Rea; Stay Another Day=East 17; Wonderful Christmastime=Paul McCartney; Merry Christmas Everyone in 1985=Shakin’ Stevens
+@mus What family of instruments does the {} belong to?
+violin=Strings; trumpet=Brass; flute=Woodwind; drum=Percussion; cello=Strings; clarinet=Woodwind; trombone=Brass; xylophone=Percussion; harp=Strings; tuba=Brass; oboe=Woodwind; tambourine=Percussion; recorder=Woodwind; French horn=Brass; triangle=Percussion; viola=Strings; saxophone=Woodwind; double bass=Strings
+@mus Which group was {} in?
+Harry Styles=One Direction; Robbie Williams=Take That; Ronan Keating=Boyzone; Paul McCartney=The Beatles; Freddie Mercury=Queen; Mick Jagger=The Rolling Stones; Beyoncé=Destiny’s Child; Cheryl Tweedy=Girls Aloud; Noel Gallagher=Oasis; Geri Halliwell=Spice Girls; George Michael=Wham!; Sting=The Police; Debbie Harry=Blondie; Ringo Starr=The Beatles; Gary Barlow=Take That; Mel B=Spice Girls; Brian May=Queen; Björn Ulvaeus=ABBA; Perrie Edwards=Little Mix; Shane Filan=Westlife
+@mus Which musical has {} in it?
+Danny and Sandy=Grease; the von Trapp children=The Sound of Music; Fagin and the Artful Dodger=Oliver!; Eliza Doolittle=My Fair Lady; Glinda and Elphaba=Wicked; Miss Trunchbull=Matilda; Jean Valjean=Les Misérables; Tracy Turnblad=Hairspray; Miss Hannigan=Annie; Donna, Sophie and three possible dads=Mamma Mia!; a masked man under an opera house=The Phantom of the Opera; Simba and Nala=The Lion King; Grizabella and Rum Tum Tugger=Cats
+@art In the nursery rhyme, who {}?
+sat on a wall and had a great fall=Humpty Dumpty; went up the hill to fetch a pail of water=Jack and Jill; had a little lamb=Mary; lost her sheep=Little Bo Peep; sat on a tuffet=Little Miss Muffet; sat in a corner eating a Christmas pie=Little Jack Horner; called for his fiddlers three=Old King Cole; marched ten thousand men up a hill=The Grand Old Duke of York; stole the tarts=The Knave of Hearts; went to the cupboard to fetch her dog a bone=Old Mother Hubbard; met a pieman=Simple Simon; kissed the girls and made them cry=Georgie Porgie; went to London to visit the Queen=Pussycat; frightened Miss Muffet away=A spider; ran up the clock=A mouse; jumped over the moon=A cow
+@art In the story, who {}?
+lost a glass slipper=Cinderella; ate the three bears’ porridge=Goldilocks; let down her long hair=Rapunzel; slept for a hundred years=Sleeping Beauty; ate a poisoned apple=Snow White; climbed a beanstalk=Jack; spun straw into gold=Rumpelstiltskin; found a wolf in her grandmother’s bed=Little Red Riding Hood; found a house made of sweets=Hansel and Gretel; grew up to be a swan=The Ugly Duckling; had a nose that grew when he lied=Pinocchio; never wanted to grow up=Peter Pan; fell down a rabbit hole=Alice; had a magic lamp=Aladdin; led the rats out of Hamelin=The Pied Piper
+@art Who wrote {}?
+the Famous Five books=Enid Blyton; Diary of a Wimpy Kid=Jeff Kinney; the Horrid Henry books=Francesca Simon; the Harry Potter books=J. K. Rowling; Fantastic Mr Fox=Roald Dahl; the Noddy books=Enid Blyton; Romeo and Juliet=William Shakespeare; The Tale of Jemima Puddle-Duck=Beatrix Potter
+@scr What kind of animal is {}?
+Bambi=Deer; Dumbo=Elephant; Nemo=Fish; Simba=Lion; Baloo=Bear; Shere Khan=Tiger; Bugs Bunny=Rabbit; Babe in the 1995 film=Pig; Scooby-Doo=Dog; Garfield=Cat; Kermit=Frog; Skippy=Kangaroo; Flipper=Dolphin; Eeyore=Donkey; Black Beauty=Horse; Hedwig in Harry Potter=Owl; Pingu=Penguin; Aslan=Lion; Basil Brush=Fox; Sonic=Hedgehog; Jerry in Tom and Jerry=Mouse; Gromit=Dog; Yogi=Bear; Peppa=Pig; Bluey=Dog
+Pumbaa in The Lion King=Warthog; Timon in The Lion King=Meerkat; Kaa in The Jungle Book=Snake; Remy in Ratatouille=Rat; Sebastian in The Little Mermaid=Crab; Bagheera in The Jungle Book=Panther; Donkey Kong=Gorilla; Marty in Madagascar=Zebra; Alex in Madagascar=Lion
+@scr Which Disney or Pixar film has {} in it?
+Simba=The Lion King; Elsa=Frozen; Woody and Buzz=Toy Story; Ariel=The Little Mermaid; Belle=Beauty and the Beast; Mowgli=The Jungle Book; the Genie=Aladdin; Cruella de Vil=One Hundred and One Dalmatians; Thumper=Bambi; Tinker Bell=Peter Pan; a forgetful fish called Dory=Finding Nemo; Ursula the sea witch=The Little Mermaid; Scar=The Lion King; Olaf=Frozen; Mirabel=Encanto; Mike and Sulley=Monsters, Inc.; Maui=Moana; Jiminy Cricket=Pinocchio; Mushu=Mulan; a man called Carl with balloons on his house=Up; Joy and Sadness=Inside Out; Mufasa=The Lion King; Gaston=Beauty and the Beast; Jafar=Aladdin
+@scr Who lives {}?
+in a pineapple under the sea=SpongeBob SquarePants; at 221B Baker Street=Sherlock Holmes; in a dustbin on Sesame Street=Oscar the Grouch; in the Hundred Acre Wood=Winnie-the-Pooh; on the Island of Sodor=Thomas the Tank Engine; with the Browns in Windsor Gardens=Paddington Bear; in Greendale=Postman Pat; in Bedrock=Fred Flintstone; in Pontypandy=Fireman Sam; in Toytown=Noddy; in Neverland=Peter Pan; in Gotham City=Batman; at 742 Evergreen Terrace=Homer Simpson; at 4 Privet Drive with his aunt and uncle=Harry Potter
+@scr Which TV programme has {} in it?
+the Daleks=Doctor Who; Ross and Rachel=Friends; Bart and Lisa=The Simpsons; Basil and Sybil=Fawlty Towers; Captain Mainwaring=Dad’s Army; a showstopper challenge in a tent=The Great British Bake Off; celebrities learning to dance=Strictly Come Dancing; Bushtucker Trials=I’m a Celebrity; entrepreneurs asking for investment=Dragons’ Den; Lord Sugar telling people they’re fired=The Apprentice; Eleven and the Upside Down=Stranger Things; Walter White=Breaking Bad; Tyrion Lannister=Game of Thrones; the Stig=Top Gear; the Crawley family=Downton Abbey; Captain Kirk and Mr Spock=Star Trek; coaches in spinning red chairs=The Voice; a starter for ten=University Challenge; a black leather chair and a specialist subject=Mastermind; celebrities singing in disguise=The Masked Singer; faithfuls in a Scottish castle=The Traitors; Smithy and Nessa=Gavin & Stacey; Zippy and George=Rainbow; Dougal and Zebedee=The Magic Roundabout; Dick Dastardly and Muttley=Wacky Races; Mulder and Scully=The X-Files; Tommy Shelby=Peaky Blinders; Tinky Winky and Laa-Laa=Teletubbies
+@scr Which superhero {}?
+is really Bruce Wayne=Batman; is really Clark Kent=Superman; is really Peter Parker=Spider-Man; is really Tony Stark=Iron Man; does Bruce Banner turn into=The Hulk; is really Diana Prince=Wonder Woman; has a hammer called Mjolnir=Thor; is king of Wakanda=Black Panther; has a red, white and blue shield=Captain America; is king of Atlantis=Aquaman; is weakened by kryptonite=Superman
+@spo What sport uses {}?
+a shuttlecock=Badminton; fifteen reds and six colours=Snooker; stumps and bails=Cricket; clubs and a tee=Golf; a puck=Ice hockey; a foil, an épée or a sabre=Fencing; a bow and arrows=Archery; gloves and a ring=Boxing; a small white ball and a bat with rubber on=Table tennis; a hoop three metres up=Basketball; a board, but only when there are waves=Surfing; an oche=Darts; an oval ball and a scrum=Rugby
+@spo In which sport can you {}?
+score a try=Rugby; score a century=Cricket; hit a hole in one=Golf; bowl a strike and knock down all ten pins=Ten-pin bowling; take a penalty kick from 12 yards=Football; hit the bullseye=Darts; hit a home run=Baseball; make a 147 break=Snooker; knock out your opponent=Boxing; serve an ace=Tennis
+@spo Which sport is {} known for?
+Wimbledon=Tennis; Silverstone=Motor racing; Aintree=Horse racing; the Oval in London=Cricket; the Crucible Theatre=Snooker; St Andrews in Scotland=Golf; Murrayfield=Rugby; Wembley Stadium=Football
+Andy Murray=Tennis; Emma Raducanu=Tennis; Mo Farah=Athletics; Tom Daley=Diving; Phil Taylor=Darts; Luke Littler=Darts; Chris Hoy=Cycling; Jessica Ennis-Hill=Athletics; Anthony Joshua=Boxing; Tyson Fury=Boxing; Harry Kane=Football; Ian Botham=Cricket; Ben Stokes=Cricket; Jonny Wilkinson=Rugby; Rory McIlroy=Golf; Adam Peaty=Swimming; Rebecca Adlington=Swimming; Frankie Dettori=Horse racing; Steve Redgrave=Rowing; Max Verstappen=Motor racing; Simone Biles=Gymnastics; Bukayo Saka=Football; Jude Bellingham=Football; Lucy Bronze=Football; Tony Hawk=Skateboarding; Usain Bolt=Athletics; Nicola Adams=Boxing; Steve Davis=Snooker
+@gen What is {}?
+half of 50=25; half of 90=45; double 15=30; a quarter of 40=10; 25 plus 25=50; 17 plus 8=25; double 45=90; a third of 30=10; 100 minus 55=45; 12 plus 18=30; 5 plus 7=12; 20 minus 8=12

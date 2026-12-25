@@ -188,7 +188,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
 private fun PartyModel.begin(model: QuidModel) {
     Feel.begin()
     Feel.warm()
-    start(model.pool, model.choices.count, model.choices.seconds.takeIf { it > 0 }?.times(1000L), model.choices.playable, model.choices.playableMinis)
+    start(model.pool, model.choices.count, model.choices.seconds.takeIf { it > 0 }?.times(1000L), model.choices.playable, model.choices.playableMinis, model.truths())
 }
 
 private val CALM = setOf("home", "settings", "looking", "lobby", "table", "ended")

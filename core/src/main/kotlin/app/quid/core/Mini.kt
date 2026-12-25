@@ -12,7 +12,7 @@ data class Duel(val text: String, val a: String, val b: String, val first: Int)
 enum class Mini(val title: String, val how: String, val seconds: Int) {
     SAFE("Safe cracker", "Turn the dial slowly. When you feel the clunk, hold it there. Three numbers open the safe.", 60),
     CLOCK("Stop the clock", "The numbers will vanish. Stop the clock when you think it’s time.", 25),
-    GRAB("Coin grab", "Tap the gold coins as they pop up. Leave the fakes, or you’ll lose two.", 16),
+    GRAB("Coin grab", "Tap the real coins as they pop up. A fake costs you two, and some turn fake if you’re slow.", 16),
     TUNE("Copy the tune", "Watch and listen, then tap it back. It gets longer each time.", 70),
     COUNT("Count the coins", "You’ll only see them for a moment. How many are there?", 25),
     FIRST("Which comes first?", "Eight quick pairs. Tap whichever comes first.", 40);
@@ -46,7 +46,7 @@ data class Bonus(val mini: Mini, val seed: Int, val duels: List<Duel> = emptyLis
         val (bronze, silver, gold) = when (mini) {
             Mini.SAFE -> Triple(Mini.CRACKED - 60_000, Mini.CRACKED - 32_000, Mini.CRACKED - 18_000)
             Mini.CLOCK -> Triple(-1_500, -700, -250)
-            Mini.GRAB -> Triple(12, 18, 24)
+            Mini.GRAB -> Triple(7, 11, 15)
             Mini.TUNE -> Triple(4, 5, 7)
             Mini.COUNT -> Triple(-6, -3, -1)
             // All but one of eight is still a gold.
@@ -90,8 +90,11 @@ data class Bonus(val mini: Mini, val seed: Int, val duels: List<Duel> = emptyLis
         out
     }
 
-    /** A coin that pops up at [at] milliseconds in one of [CELLS] places, for [stays]. */
-    data class Pop(val at: Int, val cell: Int, val gold: Boolean, val stays: Int)
+    /** A coin that pops up at [at] milliseconds in one of [CELLS] places, for [stays]. A few start out real, and then [turns] milliseconds later they aren't. */
+    data class Pop(val at: Int, val cell: Int, val gold: Boolean, val stays: Int, val turns: Int? = null) {
+        /** Whether it's worth having at [now]. */
+        fun real(now: Int) = gold && (turns == null || now < at + turns)
+    }
 
     val pops: List<Pop> get() = chance().let { r ->
         val out = ArrayList<Pop>()
@@ -99,10 +102,14 @@ data class Bonus(val mini: Mini, val seed: Int, val duels: List<Duel> = emptyLis
         var at = 300
         while (at < 15_000) {
             // Quicker as it goes on.
-            val stays = 1_350 - at / 28
+            val stays = 1_100 - at / 32
             val free = (0 until CELLS).filter { busy[it] < at }
-            if (free.isNotEmpty()) free.random(r).let { cell -> busy[cell] = at + stays + 150; out += Pop(at, cell, r.nextInt(100) < 70, stays) }
-            at += r.nextInt(220, 620) - at / 60
+            if (free.isNotEmpty()) free.random(r).let { cell ->
+                busy[cell] = at + stays + 150
+                val gold = r.nextInt(100) < 58
+                out += Pop(at, cell, gold, stays, if (gold && at > 4_000 && r.nextInt(100) < 20) stays * 55 / 100 else null)
+            }
+            at += r.nextInt(200, 520) - at / 65
         }
         out
     }

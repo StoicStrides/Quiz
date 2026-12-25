@@ -142,10 +142,10 @@ class Host(
     // --- Playing ---
 
     /** Starts a game with questions that are new to everyone here. */
-    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form> = setOf(Form.CHOICE), minis: Set<Mini> = emptySet()): Boolean {
+    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form> = setOf(Form.CHOICE), minis: Set<Mini> = emptySet(), truths: Truths = Truths(random = random)): Boolean {
         if (!canStart) return false
         places.values.filterNot(::here).forEach { places.remove(it.key) }
-        val questions = Picker(random).pick(pool, count, places.values.map { it.seen }, forms)
+        val questions = Picker(random, truths).pick(pool, count, places.values.map { it.seen }, forms)
         if (questions.isEmpty()) return false
         games++
         quickest.clear(); steals.clear(); near.clear()

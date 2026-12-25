@@ -21,6 +21,7 @@ import app.quid.core.Reply
 import app.quid.core.Seen
 import app.quid.core.Shop
 import app.quid.core.Streams
+import app.quid.core.Truths
 import app.quid.core.Turn
 import app.quid.core.Updater
 import app.quid.core.View
@@ -113,7 +114,7 @@ class PartyModel(app: Application, shop: Shop = OwnShop(app), radio: ((String?) 
         main.postDelayed({ tick(h) }, 40)
     }
 
-    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form>, minis: Set<Mini> = emptySet()) = host?.start(pool, count, limitMs, forms, minis)
+    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form>, minis: Set<Mini> = emptySet(), truths: Truths = Truths()) = host?.start(pool, count, limitMs, forms, minis, truths)
     fun next() = host?.next()
     fun lobby() = host?.lobby()
     fun remove(key: String) = host?.remove(key)

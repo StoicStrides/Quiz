@@ -10,6 +10,7 @@ import app.quid.core.Game
 import app.quid.core.Mini
 import app.quid.core.Move
 import app.quid.core.Picker
+import app.quid.core.Truths
 import app.quid.core.Question
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -77,8 +78,11 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher, private
         viewModelScope.launch(disk) { store.choices = value }
     }
 
+    /** Keeps true and false about even from one game to the next. */
+    fun truths() = Truths(store.truths) { store.truths = it }
+
     fun start() {
-        val questions = Picker().pick(pool, choices.count, listOf(seen), choices.playable)
+        val questions = Picker(truths = truths()).pick(pool, choices.count, listOf(seen), choices.playable)
         if (questions.isEmpty()) return
         if (choices.handsFree) speak { begin() } else quiet()
         val minis = choices.playableMinis

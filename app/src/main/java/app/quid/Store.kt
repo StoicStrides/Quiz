@@ -58,6 +58,11 @@ class Store(private val context: Context) {
     private val seenFile = File(context.filesDir, "seen.txt")
     private val removedFile = File(context.filesDir, "removed.txt")
 
+    /** How many more claims have been true than false. */
+    var truths: Int
+        get() = prefs.getInt("truths", 0)
+        set(value) = prefs.edit().putInt("truths", value).apply()
+
     var choices: Choices
         get() {
             val codes = prefs.getStringSet("categories", null)

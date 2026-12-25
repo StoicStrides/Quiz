@@ -1,6 +1,8 @@
 package app.quid
 
 import android.os.SystemClock
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Path
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -141,6 +143,12 @@ private fun ColumnScope.Intro(mini: Mini, count: Int?) {
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.Center) {
         Text(mini.title, Modifier.arrive(mini).clearAndSetSemantics { }, fontSize = 50.sp, lineHeight = 52.sp, fontWeight = FontWeight.W900, letterSpacing = (-1).sp)
         Text(mini.how, Modifier.padding(top = 14.dp).arrive(mini, 1), fontSize = 22.sp, lineHeight = 29.sp, fontWeight = FontWeight.W700)
+        if (mini == Mini.GRAB) Row(Modifier.fillMaxWidth().padding(top = 24.dp).arrive(mini, 1), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
+            for (real in listOf(true, false)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(58.dp)) { counterfeit(if (real) look else fake(look), center, size.width * 0.46f, crack = !real) }
+                Text(if (real) "Real" else "Fake", fontSize = 20.sp, fontWeight = FontWeight.W800)
+            }
+        }
         Box(Modifier.fillMaxWidth().padding(top = 34.dp).arrive(mini, 2), Alignment.Center) {
             val turn = remember { Animatable(0f) }
             LaunchedEffect(count) { if (count != null && !Motion.reduced) { turn.snapTo(2 * PI.toFloat()); turn.animateTo(0f, Motion.spring(0.7f, 60f)) } }
@@ -294,12 +302,17 @@ private fun Push(look: Coin, text: String, down: Boolean, onPush: (Long) -> Unit
 
 // --- Coin grab ---
 
-private val Fake = Coin(Color(0xFFB9B4AC), Color(0xFF6E6962), Color(0xFF8F8A82))
+/** For no medal. */
+private val Dull = Coin(Color(0xFFB9B4AC), Color(0xFF6E6962), Color(0xFF8F8A82))
+
+/** The wrong way round: gold in the middle and silver on the outside. */
+private fun fake(look: Coin) = Coin(lerp(look.middle, Color(0xFF9A9A94), 0.25f), lerp(look.middle, Color.Black, 0.5f), look.face)
 
 @Composable
 private fun ColumnScope.Grab(bonus: Bonus, onMark: (Int) -> Unit) {
     val tone = LocalTone.current
     val look = tone.coin()
+    val fake = remember(look) { fake(look) }
     val pops = remember(bonus) { bonus.pops }
     val taken = remember(bonus) { mutableStateListOf<Int>() }
     val when_ = remember(bonus) { HashMap<Int, Int>() }
@@ -318,7 +331,7 @@ private fun ColumnScope.Grab(bonus: Bonus, onMark: (Int) -> Unit) {
                 val hit = pops.indices.firstOrNull { i -> pops[i].cell == y * ACROSS + x && now in pops[i].at..pops[i].at + pops[i].stays && i !in taken } ?: return@awaitEachGesture
                 taken += hit
                 when_[hit] = now
-                if (pops[hit].gold) { score++; Feel.clink() } else { score -= 2; Feel.fake() }
+                if (pops[hit].real(now)) { score++; Feel.clink() } else { score -= 2; Feel.fake() }
             }
         }.semantics { contentDescription = "Coins popping up" },
     ) {
@@ -336,14 +349,17 @@ private fun ColumnScope.Grab(bonus: Bonus, onMark: (Int) -> Unit) {
             val middle = Offset((p.cell % ACROSS + 0.5f) * cell.width, (p.cell / ACROSS + 0.5f) * cell.height)
             if (got != null) {
                 val t = (now - got) / 400f
-                if (t < 1f) coin(if (p.gold) look else Fake, middle - Offset(0f, t * r * if (p.gold) 2.4f else -0.8f), r * (1 - t * 0.6f), t * 9f, 1 - t, outline = true)
+                val real = p.real(got)
+                if (t < 1f) coin(if (real) look else fake, middle - Offset(0f, t * r * if (real) 2.4f else -0.8f), r * (1 - t * 0.6f), t * 9f, 1 - t, outline = true)
             } else {
                 val up = ((now - p.at) / 130f).coerceIn(0f, 1f)
                 val away = ((p.at + p.stays - now) / 130f).coerceIn(0f, 1f)
                 val s = minOf(up, away)
-                coin(if (p.gold) look else Fake, middle + Offset(0f, (1 - s) * r * 0.6f), r * (0.3f + 0.7f * s), (1 - up) * 3f, s, outline = true)
-                // A fake is dull and cracked, so that it isn't only a matter of colour.
-                if (!p.gold && s > 0.6f) { val w = 4.dp.toPx(); drawLine(Ink, middle + Offset(-r * 0.42f, -r * 0.42f), middle + Offset(r * 0.42f, r * 0.42f), w, StrokeCap.Round); drawLine(Ink, middle + Offset(r * 0.42f, -r * 0.42f), middle + Offset(-r * 0.42f, r * 0.42f), w, StrokeCap.Round) }
+                // It spins as it turns, so that it can be seen happening.
+                val turned = p.turns?.let { ((now - p.at - it) / 160f).coerceIn(-1f, 1f) } ?: 1f
+                val spin = if (p.turns != null && turned > -1f && turned < 1f) (turned + 1) * PI.toFloat() / 2 else 0f
+                val at = middle + Offset(0f, (1 - s) * r * 0.6f)
+                counterfeit(if (p.real(now)) look else fake, at, r * (0.3f + 0.7f * s), (1 - up) * 3f + spin, s, crack = !p.real(now) && turned >= 1f && s > 0.6f)
             }
         }
     }
@@ -351,6 +367,14 @@ private fun ColumnScope.Grab(bonus: Bonus, onMark: (Int) -> Unit) {
 }
 
 private const val ACROSS = 4
+
+/** A coin, with a [crack] in it if it's a fake, so that it isn't only a matter of colour. */
+private fun DrawScope.counterfeit(look: Coin, at: Offset, r: Float, turn: Float = 0f, alpha: Float = 1f, crack: Boolean) {
+    coin(look, at, r, turn, alpha, outline = true)
+    if (!crack) return
+    val path = Path().apply { moveTo(at.x - r * 0.1f, at.y - r * 0.8f); lineTo(at.x + r * 0.12f, at.y - r * 0.3f); lineTo(at.x - r * 0.14f, at.y + r * 0.1f); lineTo(at.x + r * 0.05f, at.y + r * 0.5f) }
+    drawPath(path, Ink, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+}
 
 // --- Copy the tune ---
 
@@ -504,7 +528,7 @@ fun MiniResult(bonus: Bonus, places: List<Placing>, roll: Boolean, foot: @Compos
                 if (one != null) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     val spin = remember { Animatable(0f) }
                     LaunchedEffect(shown) { if (!shown) while (true) { spin.snapTo(0f); spin.animateTo(2 * PI.toFloat(), tween(420, easing = androidx.compose.animation.core.LinearEasing)) } else spin.animateTo(0f, Motion.spring(0.5f, 90f)) }
-                    val medal = when (one.points) { 3 -> Coin(Color(0xFFFFCB37), Color(0xFFB57A12)); 2 -> Coin(Color(0xFFCFD8E1), Color(0xFF75818F), Color(0xFFE9EDEE)); 1 -> Coin(Color(0xFFF09A66), Color(0xFF9C4C25)); else -> Fake }
+                    val medal = when (one.points) { 3 -> Coin(Color(0xFFFFCB37), Color(0xFFB57A12)); 2 -> Coin(Color(0xFFCFD8E1), Color(0xFF75818F), Color(0xFFE9EDEE)); 1 -> Coin(Color(0xFFF09A66), Color(0xFF9C4C25)); else -> Dull }
                     Canvas(Modifier.size(190.dp)) { coin(if (shown) medal else tone.coin(), center, size.width * 0.44f, spin.value, outline = true, letter = true) }
                     Text(if (!shown) " " else listOf("No medal this time", "Bronze", "Silver", "Gold")[one.points], Modifier.padding(top = 16.dp).arrive(shown), fontSize = 46.sp, lineHeight = 50.sp, fontWeight = FontWeight.W900, textAlign = TextAlign.Center)
                     Text(if (!shown) " " else (one.mark?.let(bonus::say) ?: "") + if (one.points > 0) ". ${number(one.points, "bonus point")}" else "", fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center)

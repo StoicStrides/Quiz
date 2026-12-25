@@ -5,9 +5,10 @@
 | `made.tsv` | About 12,200 made from open data | Each one had to be backed up by a Wikipedia article, as below |
 | `facts-*.txt` | 76 tables of facts written for Quid, about 2,300 questions | About 600 against published datasets, and all of them against Wikipedia. The ones it couldn't match were read one by one |
 | `written.txt` | About 270 written for Quid | The same |
+| `facts-easy.txt`, `easy.txt` | About 900 written for Quid that anybody in the family might know | Looked up in the Simple English Wikipedia. The ones it doesn't spell out were read one by one, with their wrong answers |
 | `checked.tsv` | About 500 from OpenTriviaQA, some reworded | The same |
-| `levels.tsv` | How hard the last three are | |
-| `sets.tsv` | About 810 to put in order and 870 to pair up | Made from facts in the other files, so they're as reliable as those are |
+| `levels.tsv` | How hard the others are. The easy files are all easy | |
+| `sets.tsv` | About 860 to put in order and 950 to pair up | Made from facts in the other files, so they're as reliable as those are. About 50 easy ones to put in order were written by hand |
 | `speak.py` | How to say names and numbers that aren't said the way they're written | |
 
 `build.py` also decides which questions can be asked in which ways. The last column of `made.tsv` says whether one works as
@@ -29,10 +30,11 @@ If Quid says a name wrongly when it's hands-free, spell it the way it sounds in 
 4. **Read.** The kinds most likely to go wrong were read in full and the rest in samples. In a last random sample of 220 from
    the whole set, one marked answer was arguable and none was plainly wrong.
 
-So a few mistakes are bound to be left in 15,300. If you find one, please open an issue.
+So a few mistakes are bound to be left in 18,000. If you find one, please open an issue.
 
 **Levels** are a judgement, not a measurement. They come from how well known the subject is: the length of its articles in the
-full and the simple English Wikipedia, page views, ratings, votes or how common a word is.
+full and the simple English Wikipedia, page views, ratings, votes or how common a word is. Knowing of something isn't the same as
+knowing the answer, though, so every one that had come out as easy was then read, and only one in four stayed there.
 
 ## Credits and licences
 

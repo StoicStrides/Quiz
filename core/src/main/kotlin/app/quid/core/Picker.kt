@@ -7,12 +7,22 @@ import kotlin.random.Random
 typealias Seen = Map<String, Long>
 
 /**
+ * Decides whether what's claimed is true. Tossing a coin would be fair, but it gives long runs of the same answer, and people
+ * notice those. This leans towards whichever there's been less of, without ever being certain. [ahead] is how many more have been
+ * true than false, for picking up where the last game left off.
+ */
+class Truths(ahead: Int = 0, private val random: Random = Random.Default, private val keep: (Int) -> Unit = {}) {
+    private var ahead = ahead.coerceIn(-3, 3)
+    fun next(): Boolean = (random.nextDouble() < (0.5 - 0.2 * ahead).coerceIn(0.05, 0.95)).also { ahead += if (it) 1 else -1; keep(ahead) }
+}
+
+/**
  * Chooses the questions for a game.
  *
  * Questions that nobody playing has seen always come first. When there aren't enough, the rest are the ones
  * that were seen longest ago. The levels are shared out evenly, and a game climbs from easy to hard.
  */
-class Picker(private val random: Random = Random.Default) {
+class Picker(private val random: Random = Random.Default, private val truths: Truths = Truths(random = random)) {
 
     /**
      * [forms] are the ways of answering that may come up. Multiple choice is the backbone of a game when it's one of
@@ -54,7 +64,7 @@ class Picker(private val random: Random = Random.Default) {
 
     fun ask(q: Question, form: Form): Asked = when (form) {
         Form.CHOICE -> Asked(q, (q.wrong + q.answer).shuffled(random))
-        Form.TRUTH -> Asked(q, listOf("True", "False"), form, claim = if (random.nextBoolean()) q.answer else q.wrong.random(random))
+        Form.TRUTH -> Asked(q, listOf("True", "False"), form, claim = if (truths.next()) q.answer else q.wrong.random(random))
         Form.TYPE -> Asked(q, emptyList(), form)
         Form.SLIDE -> {
             val year = q.answer.toInt()

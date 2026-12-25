@@ -1,0 +1,244 @@
+# category | question | right answer | three wrong answers. All of these are level 1.
+geo|What is the capital of Scotland?|Edinburgh|Glasgow / Aberdeen / Dundee
+geo|What is the capital of Wales?|Cardiff|Swansea / Newport / Bangor
+geo|What is the capital of Northern Ireland?|Belfast|Dublin / Cork / Galway
+geo|What is the highest mountain in the world?|Mount Everest|Ben Nevis / Kilimanjaro / Mont Blanc
+geo|Which river runs through the middle of London?|Thames|Severn / Mersey / Trent
+geo|Which ocean lies between the UK and the USA?|Atlantic|Pacific / Indian / Southern
+geo|Which country will you be in if you cross the border at the north of England?|Scotland|Wales / Ireland / Norway
+geo|Which country can you see across the sea from Dover on a clear day?|France|Spain / Denmark / Ireland
+geo|Which is the largest continent?|Asia|Africa / Europe / North America
+geo|Which is the coldest continent?|Antarctica|Europe / Asia / North America
+geo|Which US state is made up of islands in the Pacific Ocean?|Hawaii|Florida / Texas / Maine
+geo|Which English seaside town is famous for its tower and its illuminations?|Blackpool|Brighton / Scarborough / Bournemouth
+geo|Which Scottish loch is said to have a monster in it?|Loch Ness|Loch Lomond / Loch Awe / Loch Leven
+geo|What do we call the imaginary line around the middle of the Earth?|The Equator|The North Pole / The Horizon / The Arctic Circle
+geo|In which direction does the Sun rise?|East|West / North / South
+geo|Which country can you drive or take a train to through the Channel Tunnel?|France|Norway / Ireland / Germany
+geo|How many continents are there, as they’re usually counted in the UK?|7|5 / 6 / 9
+geo|What do we call a piece of land with water all the way round it?|An island|A valley / A desert / A peninsula
+geo|Which is the largest hot desert in the world?|Sahara|Gobi / Kalahari / Mojave
+geo|What is the longest river in Africa?|Nile|Congo / Niger / Zambezi
+geo|Which city is known as the Big Apple?|New York|Los Angeles / Chicago / London
+geo|What language do most people speak in Mexico?|Spanish|Mexican / Portuguese / English
+geo|Which country has a kangaroo and an emu on its coat of arms?|Australia|New Zealand / South Africa / Canada
+geo|Which London landmark is a giant wheel by the Thames?|The London Eye|The Shard / Tower Bridge / The Monument
+geo|What are the letters on a compass, going clockwise from the top?|N, E, S, W|N, W, S, E / N, S, E, W / N, E, W, S
+geo|Which mountain is the highest in the UK?|Ben Nevis|Snowdon / Scafell Pike / Slieve Donard
+his|In which year did World War Two end?|1945|1918 / 1939 / 1966
+his|Who was the first person to walk on the Moon?|Neil Armstrong|Buzz Aldrin / Yuri Gagarin / Tim Peake
+his|Who was the UK’s Prime Minister for most of World War Two?|Winston Churchill|Tony Blair / Margaret Thatcher / David Lloyd George
+his|What came down in Berlin in 1989?|A wall|A bridge / A tower / A cathedral
+his|Which city had a Great Fire in 1666?|London|York / Bristol / Edinburgh
+his|Which ship hit an iceberg and sank in 1912?|Titanic|Mary Rose / Cutty Sark / HMS Victory
+his|Who was the leader of Nazi Germany?|Adolf Hitler|Joseph Stalin / Benito Mussolini / Napoleon Bonaparte
+his|What was hidden inside the Trojan Horse?|Soldiers|Gold / Food / A bomb
+his|Which queen of Egypt was loved by Julius Caesar and Mark Antony?|Cleopatra|Nefertiti / Boudica / Victoria
+his|What were the rulers of ancient Egypt called?|Pharaohs|Emperors / Tsars / Sultans
+his|Which fighter plane is famous for the Battle of Britain?|Spitfire|Concorde / Harrier / Jumbo jet
+his|Which queen was on the British throne for more than 70 years?|Elizabeth II|Victoria / Anne / Mary I
+his|Who became King of the United Kingdom in 2022?|Charles III|William V / George VII / Edward IX
+his|Who was the first Black president of the USA?|Barack Obama|Nelson Mandela / Joe Biden / Martin Luther King Jr.
+his|Which outlaw is said to have lived in Sherwood Forest?|Robin Hood|Dick Turpin / Ned Kelly / Blackbeard
+his|What was King Arthur’s sword called?|Excalibur|Sting / Durendal / Mjolnir
+his|What did the suffragettes campaign for?|Votes for women|Free school meals / Longer holidays / Cheaper bread
+his|Which disease was the Black Death?|Plague|Chickenpox / Measles / Malaria
+his|What did the Romans build that were famously straight?|Roads|Rivers / Railways / Canals
+his|What did knights wear to protect themselves in battle?|Armour|Wetsuits / Togas / Kilts
+his|In which country did the ancient Olympic Games take place?|Greece|Italy / Egypt / Turkey
+his|What was the first name of Queen Elizabeth II’s husband?|Philip|Charles / Andrew / George
+sci|Which gas in the air do we need to breathe to stay alive?|Oxygen|Carbon dioxide / Helium / Methane
+sci|Which gas makes party balloons float?|Helium|Oxygen / Nitrogen / Carbon dioxide
+sci|At what temperature does water freeze?|0°C|10°C / 50°C / 100°C
+sci|At what temperature does water boil at sea level?|100°C|50°C / 75°C / 200°C
+sci|What force pulls things down towards the ground?|Gravity|Friction / Magnetism / Electricity
+sci|What is at the centre of our solar system?|The Sun|The Earth / The Moon / Jupiter
+sci|How long does the Earth take to go round the Sun?|A year|A day / A week / A month
+sci|How long does the Earth take to spin round once?|A day|An hour / A month / A year
+sci|Which of these metals will stick to a magnet?|Iron|Gold / Silver / Copper
+sci|Which star is the closest to the Earth?|The Sun|The North Star / Sirius / Betelgeuse
+sci|What would you use to look at the stars more closely?|A telescope|A microscope / A periscope / A stethoscope
+sci|What would you use to look at something too small to see?|A microscope|A telescope / A periscope / A stethoscope
+sci|What does a doctor use to listen to your heart?|A stethoscope|A thermometer / A microscope / A syringe
+sci|What do solar panels turn into electricity?|Sunlight|Wind / Rain / Coal
+sci|What is the hot, melted rock that flows out of a volcano called?|Lava|Granite / Slate / Coal
+sci|What do we call an animal that only eats plants?|Herbivore|Carnivore / Omnivore / Predator
+sci|What do we call an animal that eats meat and plants?|Omnivore|Herbivore / Carnivore / Vegetarian
+sci|Which company makes the iPhone?|Apple|Samsung / Google / Microsoft
+sci|Which company makes Windows for computers?|Microsoft|Apple / Google / Nintendo
+sci|What does WWW stand for at the start of a web address?|World Wide Web|World Web Watch / Wide World Wi-Fi / Web Without Wires
+sci|What is the biggest bone in your body?|Your thigh bone|Your jaw / Your shoulder blade / Your shin bone
+sci|What are the holes in the Moon’s surface called?|Craters|Caverns / Potholes / Volcanoes
+sci|What do plants need from the Sun to make their food?|Light|Air / Soil / Rain
+sci|What do we call a caterpillar’s hard case while it’s turning into a butterfly?|A chrysalis|A nest / A web / A burrow
+sci|What do we call a person who goes into space?|An astronaut|An astrologer / An acrobat / An architect
+nat|What is the largest animal that lives on land?|Elephant|Hippopotamus / Rhinoceros / Giraffe
+nat|What do koalas mostly eat?|Eucalyptus leaves|Bamboo / Grass / Insects
+nat|What do bees make that we put on toast?|Honey|Jam / Butter / Marmite
+nat|What do tadpoles grow up to be?|Frogs or toads|Fish / Snakes / Lizards
+nat|What is the largest bird in the world?|Ostrich|Eagle / Emu / Swan
+nat|How many arms does an octopus have?|8|6 / 10 / 12
+nat|Which bird is a symbol of peace?|Dove|Eagle / Robin / Crow
+nat|Which bird with a red breast is on lots of Christmas cards?|Robin|Blackbird / Sparrow / Magpie
+nat|Which bird can learn to copy what people say?|Parrot|Pigeon / Robin / Duck
+nat|What does a camel store in its hump?|Fat|Water / Sand / Air
+nat|Which big cat has orange fur and black stripes?|Tiger|Lion / Leopard / Cheetah
+nat|Which animal is called the king of the jungle?|Lion|Tiger / Gorilla / Elephant
+nat|Which of these animals lives in the wild in Antarctica?|Penguin|Polar bear / Walrus / Reindeer
+nat|What do squirrels bury for the winter?|Nuts|Bones / Leaves / Eggs
+nat|Which flower do people wear for Remembrance Day?|Poppy|Rose / Daisy / Lily
+nat|Which tall yellow flower is known for facing the Sun?|Sunflower|Tulip / Foxglove / Bluebell
+nat|What is a fish’s body covered in?|Scales|Fur / Feathers / Wool
+nat|Which insect is red with black spots?|Ladybird|Wasp / Cricket / Bluebottle
+nat|Which huge meat-eating dinosaur had tiny arms?|Tyrannosaurus rex|Triceratops / Stegosaurus / Diplodocus
+nat|Which dinosaur had three horns on its head?|Triceratops|Tyrannosaurus rex / Diplodocus / Velociraptor
+nat|Which animal gives us wool?|Sheep|Cow / Pig / Horse
+nat|Which plant is a symbol of Scotland?|Thistle|Rose / Daffodil / Shamrock
+nat|Which flower is a symbol of Wales?|Daffodil|Thistle / Rose / Shamrock
+nat|Which plant is a symbol of Ireland?|Shamrock|Thistle / Rose / Daffodil
+nat|Which black and white animal digs a home called a sett?|Badger|Zebra / Skunk / Magpie
+nat|Which slow animal carries its shell on its back and leaves a slimy trail?|Snail|Slug / Tortoise / Crab
+nat|What can you count inside a tree trunk to find out how old the tree was?|Its rings|Its roots / Its leaves / Its knots
+nat|Which part of a rose bush can prick you?|The thorns|The petals / The roots / The buds
+art|What is the name of Harry Potter’s school?|Hogwarts|Narnia / Malory Towers / St Trinian’s
+art|Who are Harry Potter’s two best friends?|Ron and Hermione|Draco and Crabbe / Dumbledore and Snape / Fred and George
+art|Which house is Harry Potter in at school?|Gryffindor|Slytherin / Ravenclaw / Hufflepuff
+art|Which sport do they play on broomsticks at Hogwarts?|Quidditch|Polo / Croquet / Hockey
+art|What is Harry Potter’s owl called?|Hedwig|Errol / Scabbers / Crookshanks
+art|What is Winnie-the-Pooh’s favourite food?|Honey|Marmalade / Cheese / Sausages
+art|What does Paddington Bear keep under his hat?|A marmalade sandwich|A pot of honey / A map / A mouse
+art|Who is Sherlock Holmes’s friend and helper?|Dr Watson|Moriarty / Miss Marple / Hercule Poirot
+art|Who is Peter Pan’s enemy?|Captain Hook|Long John Silver / Captain Pugwash / Blackbeard
+art|Who tried to steal Christmas in the Dr. Seuss book?|The Grinch|Scrooge / The Cat in the Hat / The Lorax
+art|Who says “Bah! Humbug!” in A Christmas Carol?|Ebenezer Scrooge|Tiny Tim / Bob Cratchit / Oliver Twist
+art|What did Charlie Bucket find in a chocolate bar?|A golden ticket|A magic lamp / A treasure map / A silver key
+art|Which small animal scares the Gruffalo in the end?|A mouse|A rabbit / A squirrel / A hedgehog
+art|What did the third little pig build his house from?|Bricks|Straw / Sticks / Sweets
+art|What was under all of the princess’s mattresses in the fairy tale?|A pea|A coin / A ring / A feather
+art|Which painter is known for cutting off part of his ear?|Vincent van Gogh|Leonardo da Vinci / Claude Monet / Andy Warhol
+art|Which street artist keeps his real name a secret?|Banksy|David Hockney / Damien Hirst / Tracey Emin
+art|How many dwarfs live with Snow White?|7|3 / 5 / 10
+art|What colour are the stripes on Wally’s jumper in Where’s Wally?|Red and white|Blue and white / Black and yellow / Green and white
+art|Who fell in love with Juliet in Shakespeare’s play?|Romeo|Hamlet / Macbeth / Othello
+art|In which museum in Paris is the Mona Lisa?|The Louvre|The Tate Modern / The Prado / The Guggenheim
+art|What does the Very Hungry Caterpillar turn into?|A butterfly|A frog / A bee / A bird
+art|What sort of creature is Bilbo Baggins?|A hobbit|A wizard / A dragon / A troll
+art|Which wooden puppet wanted to be a real boy?|Pinocchio|Mr Punch / Woody / Sooty
+mus|How many members of the Beatles were there on their famous records?|4|3 / 5 / 6
+mus|How many Spice Girls were there when they had their first number one?|5|3 / 4 / 6
+mus|Which city did the Beatles come from?|Liverpool|Manchester / London / Birmingham
+mus|Who was known as the King of Rock and Roll?|Elvis Presley|Michael Jackson / Cliff Richard / Elton John
+mus|Who is known as the King of Pop?|Michael Jackson|Elvis Presley / Prince / Ed Sheeran
+mus|Which song contest has acts from all over Europe every May?|Eurovision|The Voice / The BRITs / Glastonbury
+mus|Which group won Eurovision with Waterloo?|ABBA|Bucks Fizz / Boney M. / Queen
+mus|What is the UK’s national anthem?|God Save the King|Jerusalem / Rule, Britannia! / Auld Lang Syne
+mus|Which song do people sing at midnight on New Year’s Eve?|Auld Lang Syne|Jerusalem / Silent Night / Happy Birthday
+mus|How many people sing in a duet?|2|1 / 3 / 4
+mus|Which instrument from Scotland has a bag that you squeeze?|Bagpipes|Accordion / Harp / Tuba
+mus|Who stands at the front of an orchestra and waves a baton?|The conductor|The composer / The drummer / The producer
+mus|What was Taylor Swift’s record-breaking tour of 2023 and 2024 called?|The Eras Tour|The Reputation Tour / The Fearless Tour / The Red Tour
+mus|Which boy band was Harry Styles in?|One Direction|Take That / Westlife / JLS
+mus|What do guitarists often use to pluck the strings?|A plectrum|A bow / A reed / A baton
+mus|What do you use to play a violin, besides your fingers?|A bow|A plectrum / A mallet / A reed
+mus|What colours are the keys on most pianos?|Black and white|Red and white / Black and gold / Blue and white
+mus|Which festival is held on a farm in Somerset?|Glastonbury|Reading / Download / Creamfields
+mus|Who had a hit with Rockin’ Around the Christmas Tree when she was 13?|Brenda Lee|Mariah Carey / Cher / Dolly Parton
+mus|What are the singers in a church usually called?|A choir|An orchestra / A quartet / A band
+scr|Who is Batman’s young sidekick?|Robin|Alfred / The Joker / Superman
+scr|What kind of creature is Shrek?|An ogre|A giant / A goblin / A wizard
+scr|Who is Shrek’s talkative friend with four legs?|Donkey|Puss in Boots / Gingy / Dragon
+scr|Which spy has the number 007?|James Bond|Jason Bourne / Austin Powers / Johnny English
+scr|What is Han Solo’s spaceship called?|The Millennium Falcon|The USS Enterprise / The Death Star / Thunderbird 2
+scr|Who is Luke Skywalker’s father?|Darth Vader|Obi-Wan Kenobi / Han Solo / Yoda
+scr|What does Doctor Who travel in?|The TARDIS|The Batmobile / The DeLorean / The Mystery Machine
+scr|How many children do Homer and Marge Simpson have?|3|1 / 2 / 5
+scr|What is Wallace’s dog called?|Gromit|Shaun / Snowy / Scooby
+scr|Which 1975 film is about a shark that attacks swimmers?|Jaws|Titanic / Free Willy / Finding Nemo
+scr|Which film is about a theme park full of real dinosaurs?|Jurassic Park|King Kong / Godzilla / Ice Age
+scr|Who played Harry Potter in the films?|Daniel Radcliffe|Rupert Grint / Tom Felton / Elijah Wood
+scr|Which pair of Geordies present I’m a Celebrity?|Ant and Dec|Dick and Dom / Reeves and Mortimer / Morecambe and Wise
+scr|Which Teletubby is red?|Po|Dipsy / Tinky Winky / Laa-Laa
+scr|What colour are the Minions?|Yellow|Blue / Green / Purple
+scr|Which soap is set in Albert Square?|EastEnders|Coronation Street / Emmerdale / Hollyoaks
+scr|In which film is Kevin left behind when his family goes on holiday at Christmas?|Home Alone|Elf / Love Actually / The Polar Express
+scr|In which film does Buddy grow up at the North Pole with Santa?|Elf|Home Alone / Frozen / Die Hard
+scr|Who played Mr Bean?|Rowan Atkinson|John Cleese / Lee Evans / Ricky Gervais
+scr|What is the van in Scooby-Doo called?|The Mystery Machine|The Batmobile / The A-Team / Herbie
+scr|What is Dorothy’s dog called in The Wizard of Oz?|Toto|Timmy / Lassie / Gromit
+scr|What makes Popeye strong?|Spinach|Carrots / Sweetcorn / Broccoli
+scr|What does E.T. want to phone?|Home|The police / The President / A taxi
+scr|What colour is the road that Dorothy follows to find the Wizard of Oz?|Yellow|Red / Green / Blue
+scr|Which bear asks you to look for “the bare necessities”?|Baloo|Paddington / Yogi / Rupert
+scr|What do bakers hope to get from Paul Hollywood on Bake Off?|A handshake|A golden buzzer / A wink / A rose
+spo|How often are the Summer Olympics held?|Every four years|Every year / Every two years / Every ten years
+spo|What colour card does a referee show to send a footballer off?|Red|Yellow / Blue / Black
+spo|What is the word for no points in tennis?|Love|Duck / Nil / Blank
+spo|What do we call it when a batter in cricket is out without scoring?|A duck|A goose / A love / A blank
+spo|What is the most you can score with one dart?|60|20 / 50 / 180
+spo|How long is a football match, without any added time?|90 minutes|60 minutes / 80 minutes / 120 minutes
+spo|Which horse race is held at Aintree every April?|The Grand National|The Derby / The Gold Cup / The Boat Race
+spo|Which country’s rugby team is called the All Blacks?|New Zealand|South Africa / Australia / Wales
+spo|What does an Olympic champion win?|A gold medal|A silver medal / A green jacket / A yellow jersey
+spo|Who has scored the most goals for England’s men’s football team?|Harry Kane|Wayne Rooney / Gary Lineker / David Beckham
+spo|Which sport do the Lionesses play?|Football|Rugby / Netball / Hockey
+spo|Which swimming stroke is named after an insect?|Butterfly|Front crawl / Backstroke / Breaststroke
+spo|Who won the men’s singles at Wimbledon in 2013 and 2016?|Andy Murray|Tim Henman / Greg Rusedski / Boris Becker
+spo|In which sport do people shout “Fore!”?|Golf|Tennis / Bowls / Archery
+spo|Who is the fastest man ever over 100 metres?|Usain Bolt|Mo Farah / Linford Christie / Carl Lewis
+spo|What does a goalkeeper wear on their hands?|Gloves|Pads / Mittens / Boots
+spo|In which city do Everton and Liverpool both play?|Liverpool|Manchester / Leeds / London
+spo|What do people ride in the Tour de France?|Bicycles|Horses / Motorbikes / Skateboards
+spo|What colour belt does a beginner usually wear in karate?|White|Black / Brown / Purple
+spo|Which winter sport has teams sliding stones across the ice?|Curling|Ice hockey / Bobsleigh / Skiing
+foo|What are chips made from?|Potatoes|Turnips / Rice / Bread
+foo|What is the main ingredient of an omelette?|Eggs|Cheese / Flour / Potatoes
+foo|What do people traditionally eat on Shrove Tuesday?|Pancakes|Mince pies / Hot cross buns / Roast turkey
+foo|What is served with cream at Wimbledon?|Strawberries|Bananas / Cherries / Peaches
+foo|What is in a BLT sandwich?|Bacon, lettuce and tomato|Beef, leek and turkey / Brie, lettuce and tuna / Bacon, lamb and tomato
+foo|What is cheese made from?|Milk|Eggs / Flour / Honey
+foo|What is the main ingredient of bread?|Flour|Sugar / Oats / Potato
+foo|Which meat is in toad in the hole?|Sausages|Frogs’ legs / Chicken / Beef
+foo|Which vegetable do people carve faces into for Halloween?|Pumpkin|Cucumber / Cabbage / Marrow
+foo|What goes on top of a shepherd’s pie?|Mashed potato|Pastry / Custard / Rice
+foo|Which yellow fruit do you peel before you eat it?|Banana|Lemon / Pineapple / Pear
+foo|Which red fruit has its seeds on the outside?|Strawberry|Cherry / Tomato / Red grape
+foo|Which vegetable can make you cry when you cut it?|Onion|Carrot / Cucumber / Potato
+foo|Which vegetable is said to help you see in the dark?|Carrot|Pea / Cabbage / Sweetcorn
+foo|Which spread do people say you either love or hate?|Marmite|Nutella / Lemon curd / Marmalade
+foo|What colour is the lid on semi-skimmed milk in most UK shops?|Green|Blue / Red / Yellow
+foo|Which chocolate bar has the same name as a planet?|Mars|Twix / Bounty / Snickers
+foo|What are most Easter eggs made of?|Chocolate|Cheese / Marzipan / Toffee
+foo|What do you find on the top of a hot cross bun?|A cross|A star / A circle / A heart
+foo|Which drink is made by pouring boiling water on dried leaves?|Tea|Coffee / Cocoa / Lemonade
+foo|What are fish fingers covered in?|Breadcrumbs|Chocolate / Cheese / Pastry
+foo|What is spaghetti?|A kind of pasta|A kind of bread / A kind of cheese / A kind of fish
+foo|Which sweet, sticky stuff is poured on American pancakes?|Maple syrup|Gravy / Ketchup / Vinegar
+gen|Which reindeer has a red nose?|Rudolph|Dasher / Prancer / Comet
+gen|How many days of Christmas are there in the song?|12|7 / 10 / 24
+gen|What did my true love give to me on the first day of Christmas?|A partridge in a pear tree|Two turtle doves / Five gold rings / Six geese a-laying
+gen|What do people kiss under at Christmas?|Mistletoe|Holly / Ivy / Tinsel
+gen|What goes bang when you pull it at Christmas dinner?|A cracker|A balloon / A stocking / A bauble
+gen|What do children hang up for Santa to fill?|Stockings|Gloves / Hats / Lunchboxes
+gen|What number do you call in an emergency in the UK?|999|111 / 911 / 123
+gen|Which of these coins is worth the most?|£2|£1 / 50p / 20p
+gen|What shape is a stop sign?|Octagon|Triangle / Circle / Square
+gen|In which game can you buy Mayfair and Park Lane?|Monopoly|Cluedo / Risk / Scrabble
+gen|Who is murdered in the UK version of Cluedo?|Dr Black|Colonel Mustard / Professor Plum / Miss Scarlett
+gen|In which game do you say “checkmate”?|Chess|Draughts / Snap / Dominoes
+gen|What do you make with the letters in Scrabble?|Words|Towers / Pictures / Sums
+gen|Which day of the week is Pancake Day always on?|Tuesday|Sunday / Monday / Friday
+gen|Which festival comes just after Good Friday?|Easter|Christmas / Halloween / Harvest
+gen|What is the first letter of the Greek alphabet?|Alpha|Beta / Omega / Delta
+gen|How many lives is a cat said to have?|9|3 / 7 / 100
+gen|Who leaves money for children’s teeth?|The Tooth Fairy|Father Christmas / The Easter Bunny / The Sandman
+gen|What are the four suits in a pack of cards?|Hearts, clubs, diamonds and spades|Hearts, stars, diamonds and moons / Kings, queens, jacks and aces / Red, black, gold and silver
+gen|What is said to be at the end of a rainbow?|A pot of gold|A unicorn / A treasure chest / A magic door
+gen|What do vampires hate in stories?|Garlic|Onions / Chocolate / Cheese
+gen|What do you call the person who gets married to a bride?|Groom|Best man / Usher / Vicar
+gen|What is the name of the clown who works for McDonald’s?|Ronald McDonald|Krusty / Pennywise / Coco
+gen|Which day comes before New Year’s Day?|New Year’s Eve|Boxing Day / Christmas Eve / Twelfth Night
+gen|When is Boxing Day?|26 December|24 December / 25 December / 1 January
+gen|What do witches ride in stories?|Broomsticks|Ladders / Umbrellas / Skis
+gen|Which prickly green plant with red berries decorates houses at Christmas?|Holly|Mistletoe / Cactus / Nettles
+foo|What is a raisin before it’s dried?|A grape|A plum / A cherry / A fig
+foo|What is a prune before it’s dried?|A plum|A grape / A fig / A date

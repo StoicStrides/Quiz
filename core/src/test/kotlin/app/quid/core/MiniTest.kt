@@ -27,7 +27,7 @@ class MiniTest {
             assertTrue("${one.coins.size}", one.coins.size in 14..37 && one.coins.all { (x, y) -> x in 0f..1f && y in 0f..1f })
             assertTrue(one.target in 5_000..12_000)
             val golds = one.pops.count { it.gold }
-            assertTrue("$golds", golds >= 26 && one.pops.any { !it.gold } && one.pops.all { it.stays > 600 })
+            assertTrue("$golds", golds >= 20 && one.pops.count { !it.gold } >= 10 && one.pops.all { it.stays > 600 })
             // Never two in one place at once.
             for (cell in 0 until Bonus.CELLS) one.pops.filter { it.cell == cell }.zipWithNext { a, b -> assertTrue(a.at + a.stays < b.at) }
         }
@@ -141,5 +141,45 @@ class MiniTest {
         assertEquals("the last one counts for two", mapOf("h" to 5, "a" to 5 + 1 + 3), ann.view!!.seats.associate { it.key to it.score })
         val awards = ann.view!!.awards.associate { it.prize to (it.player to it.value) }
         assertEquals("a" to 300, awards[Prize.FAST]); assertEquals("a" to 5, awards[Prize.STEAL]); assertEquals("a" to 3, awards[Prize.BONUS]); assertEquals("a", awards[Prize.NEAR]!!.first)
+    }
+
+    /** Somebody who needs [see] to tell a coin from a fake, and [reach] to get from one to the next. */
+    private fun grab(seed: Int, see: Int, reach: Int): Int {
+        val pops = Bonus(Mini.GRAB, seed).pops
+        val taken = HashSet<Int>()
+        val luck = Random(seed)
+        var now = 0
+        var score = 0
+        while (now < 16_000) {
+            val i = pops.indices.firstOrNull { val p = pops[it]; it !in taken && now >= p.at + see && now + reach < p.at + p.stays && (p.real(now - see / 2) || luck.nextInt(100) < 1) }
+            if (i == null) { now += 20; continue }
+            now += reach
+            taken += i
+            score += if (pops[i].real(now)) 1 else -2
+        }
+        return score
+    }
+
+    @Test fun `it takes quick hands to get a gold for grabbing coins`() {
+        fun average(see: Int, reach: Int) = (1..300).map { grab(it, see, reach) }.average()
+        println("slow ${average(450, 330)}, middling ${average(350, 260)}, quick ${average(280, 200)}")
+        fun medals(see: Int, reach: Int) = (1..300).map { Bonus(Mini.GRAB, it).medal(grab(it, see, reach)) }.average()
+        println("medals: slow ${medals(450, 330)}, middling ${medals(350, 260)}, quick ${medals(280, 200)}")
+        assertTrue(medals(450, 330) < 1.3 && medals(350, 260) in 1.0..2.3 && medals(280, 200) > 2.0)
+    }
+
+    @Test fun `true and false come up about as often, without long runs`() {
+        val luck = Random(3)
+        var kept = 0
+        // A new one for every game, picking up where the last left off.
+        val all = List(20_000) { var it = false; Truths(kept, luck) { n -> kept = n }.next().also { b -> it = b }; it }
+        assertTrue("${all.count { it }}", all.count { it } in 9_900..10_100)
+        var run = 0; var last = false; var longest = 0; var fives = 0
+        for (b in all) { run = if (b == last) run + 1 else 1; last = b; longest = maxOf(longest, run); if (run == 5) fives++ }
+        // With a coin there'd be about 625 runs of five.
+        assertTrue("$longest $fives", longest <= 8 && fives < 100)
+        // And never so even that it gives the next one away.
+        val after = all.windowed(3).filter { it[0] && it[1] }
+        assertTrue(after.count { it[2] } > after.size / 12)
     }
 }

@@ -36,7 +36,7 @@ of the six can come up, or turn them all off:
 |---|---|
 | Safe cracker | Turn the dial until you feel it clunk, three times |
 | Stop the clock | Stop a clock you can't see at exactly the right time |
-| Coin grab | Grab the coins as they pop up, but not the fakes |
+| Coin grab | Grab the coins as they pop up, but not the fakes, and be quick, because some turn fake |
 | Copy the tune | Repeat a tune that gets longer every time |
 | Count the coins | They're only there for a moment |
 | Which comes first? | Eight quick pairs to put in order |
@@ -113,7 +113,7 @@ no recordings in it. With buzzers, only the host's phone plays the music. Quid a
 
 ## The questions
 
-There are about 17,000, each marked easy, medium or hard. `questions/build.py` puts them together from the files in
+There are about 18,000, each marked easy, medium or hard. `questions/build.py` puts them together from the files in
 [`questions`](questions/README.md), where you'll find how each one was made and checked, and where the facts come from.
 
 To fix or drop a question, find its id (the app's **Share the list** gives the ids of the ones you've removed) in `made.tsv`
