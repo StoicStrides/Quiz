@@ -160,6 +160,27 @@ class BuzzerTest {
         assertEquals("Ann", room.winner())
     }
 
+    @Test fun `everyone hears how close it was`() {
+        val room = Room()
+        val ann = room.Phone("ann", "Ann").join()
+        val bob = room.Phone("bob", "Bob").join()
+        room.run(5_000)
+        room.start()
+        room.run(1_000)
+        ann.buzz(700)
+        room.run(20)
+        room.host.buzz(room.hostView!!.turn, 780)
+        room.run(200)
+        assertEquals("Ann", room.winner())
+        // Bob was on his way too, but it had been decided by the time it arrived.
+        bob.buzz(1_150)
+        room.run(100)
+        assertEquals(mapOf("host" to 80L, "bob" to 450L), bob.view!!.behind)
+        ann.answer(right = false)
+        room.run(100)
+        assertEquals(emptyMap<String, Long>(), bob.view!!.behind)
+    }
+
     @Test fun `the host has no head start`() {
         val room = Room()
         val ann = room.Phone("ann", "Ann") { 80 }.join()
@@ -365,7 +386,7 @@ class BuzzerTest {
         val seen = mapOf("00000000ff" to 60_000L, "ffffffffff" to 1_798_000_000_000L / 60_000 * 60_000)
         val view = View(
             47, "me", "host", listOf(Seat("me", "Zoë", 3, true), Seat("host", "Hetty", 0, false)), Stage.SHOWN, Turn(2, 7, 1), 20,
-            20_000, null, 0, null, "00000000ff", Category.FOOD, "What’s “quid”?", listOf("a", "b", "c", "d"), mapOf("me" to 2, "host" to null), 2, "me",
+            20_000, null, 0, null, "00000000ff", Category.FOOD, "What’s “quid”?", listOf("a", "b", "c", "d"), mapOf("me" to 2, "host" to null), 2, "me", mapOf("host" to 84L),
         )
         val all = listOf(
             Message.Hello(VERSION, "me", "Zoë", seen), Message.Buzz(Turn(1, 2, 3), 412), Message.Answer(Turn(1, 2, 0), 3),

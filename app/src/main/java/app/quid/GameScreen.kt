@@ -1,7 +1,6 @@
 package app.quid
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +99,7 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
             }
             delay(1_400L / game.results.size.coerceIn(8, 30))
         }
-        bump.animateTo(1f, spring(0.35f, 300f))
+        bump.animateTo(1f, Motion.spring(0.35f, 300f))
         Feel.finish()
         coins.from(Offset(middle.toFloat(), middle.toFloat() * 1.1f), count = 34 * score / game.results.size)
     }
@@ -130,7 +129,7 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp).clearAndSetSemantics { }, Arrangement.spacedBy(4.dp)) {
                 game.results.forEachIndexed { i, result ->
                     val lit = i < counted && result.winner != null
-                    Box(Modifier.weight(1f).height(18.dp).pop(lit).clip(CircleShape).background(if (lit) result.asked.question.category.color else tone.ink.copy(alpha = 0.14f)))
+                    Box(Modifier.weight(1f).height(18.dp).pop(lit).clip(CircleShape).background(if (lit) tone.color(result.asked.question.category) else tone.ink.copy(alpha = 0.14f)))
                 }
             }
             val missed = game.results.filter { it.winner == null }
@@ -140,7 +139,7 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
                 Heading("The ones you missed")
                 missed.forEachIndexed { i, result ->
                     Row(Modifier.arrive(result, i + 2).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.padding(top = 5.dp).size(13.dp).clip(CircleShape).background(result.asked.question.category.color))
+                        Box(Modifier.padding(top = 5.dp).size(13.dp).clip(CircleShape).background(tone.color(result.asked.question.category)))
                         Column {
                             Text(result.asked.question.text, color = tone.soft)
                             Text(result.asked.question.answer, fontSize = 19.sp, fontWeight = FontWeight.W700)

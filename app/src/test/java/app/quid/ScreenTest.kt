@@ -81,15 +81,16 @@ class ScreenTest {
 
     private val names = listOf(
         "1-home", "2-question", "3-right", "4-wrong", "5-long", "6-song", "7-score", "8-settings", "9-join", "a-looking", "b-found",
-        "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table",
+        "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table", "k-look", "l-out", "m-lost-race",
     )
 
     private fun draw(prefix: String) {
         val folder = File("build/screens").apply { mkdirs() }
         var name by mutableStateOf("")
         var dark by mutableStateOf(false)
+        var style by mutableStateOf(Style())
         rule.setContent {
-            Look(dark) {
+            Look(style, dark) {
                 Shown {
                     when (name) {
                         "1-home" -> HomeScreen(Choices(categories = Category.entries.toSet() - Category.SPORT - Category.FOOD), true, 2_644, {}, {}, {})
@@ -99,7 +100,8 @@ class ScreenTest {
                         "5-long" -> GameScreen(long, false, {}, {})
                         "6-song" -> GameScreen(song, false, {}, {})
                         "7-score" -> ScoreScreen(done, {}, {})
-                        "8-settings" -> AboutScreen(Choices(), 3_060, 7_472, true, 2, {}, {}, {}, {}, {})
+                        "8-settings" -> AboutScreen(Choices(), 3_060, 7_472, true, 2, {}, {}, {}, {}, {}, {})
+                        "k-look" -> LookScreen(Choices(style = style), {}, {})
                         "9-join" -> HomeScreen(Choices(way = Way.JOIN, name = "Ann"), true, 2_644, {}, {}, {})
                         "a-looking" -> LookingScreen(emptyList(), null, null, {}, {})
                         "b-found" -> LookingScreen(listOf(Found("x", 47), Found("y", 82)), null, null, {}, {})
@@ -110,6 +112,8 @@ class ScreenTest {
                         "g-other" -> Party(held.copy(you = "c"))
                         "h-again" -> Party(again)
                         "i-won" -> Party(won.copy(host = "a"))
+                        "l-out" -> Party(again.copy(you = "h"))
+                        "m-lost-race" -> Party(held.copy(you = "c", behind = mapOf("c" to 84L, "h" to 410L)))
                         "j-table" -> TableScreen(open.copy(stage = Stage.OVER, you = "h"), {}, {}, {})
                     }
                 }
@@ -139,7 +143,7 @@ class ScreenTest {
         }
         var game by mutableStateOf(fresh)
         var view by mutableStateOf<View?>(null)
-        rule.setContent { Look(false) { Shown { view?.let { Party(it) } ?: GameScreen(game, false, {}, {}) } } }
+        rule.setContent { Look { Shown { view?.let { Party(it) } ?: GameScreen(game, false, {}, {}) } } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         game = right
@@ -151,6 +155,46 @@ class ScreenTest {
         rule.mainClock.advanceTimeBy(3_000)
         rule.onNodeWithContentDescription("Buzz").performTouchInput { down(center) }
         for (n in 1..2) { rule.mainClock.advanceTimeBy(160); shoot("buzz-$n") }
+    }
+
+    /** A few phones in the same room, each with a look of its own. */
+    @Test fun `pictures of different styles`() {
+        val folder = File("build/screens").apply { mkdirs() }
+        val styles = listOf(
+            Style(Mode.LIGHT, Palette.SOFT, fill = Fill.FULL, metal = Metal.SILVER, corners = Corners.ROUND),
+            Style(Mode.BLACK, Palette.CLEAR, metal = Metal.COPPER, corners = Corners.SQUARE),
+            Style(Mode.DARK, Palette.OWN, hue = 285f, fill = Fill.FULL, metal = Metal.OWN),
+            Style(Mode.LIGHT, Palette.OWN, hue = 20f, fill = Fill.PLAIN, metal = Metal.SUBJECT, letters = Letters.PHONE),
+        )
+        var at by mutableStateOf(0 to 0)
+        rule.setContent {
+            val style = styles[at.first]
+            Look(style, false) { Shown { if (at.second == 0) LookScreen(Choices(style = style), {}, {}) else Party(open) } }
+        }
+        for (i in styles.indices) for (screen in 0..1) {
+            at = i to screen
+            rule.waitForIdle()
+            val view = rule.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+            File(folder, "style-$i-$screen.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun `every phone says who buzzed, how close it was and what they said`() {
+        var view by mutableStateOf(held.copy(you = "c", behind = mapOf("c" to 84L)))
+        rule.setContent { Look { Shown { Party(view) } } }
+        rule.onNodeWithText("Ann buzzed").assertExists()
+        rule.onNodeWithText("Ann beat you by 0.08 seconds").assertExists()
+        rule.onNodeWithText("If Ann is wrong, you can buzz").assertExists()
+        view = open.copy(you = "c", turn = Turn(1, 5, 1), picks = mapOf("a" to 2))
+        rule.onNodeWithText("Ann said Belgrade. It’s open again.").assertExists()
+        rule.onNodeWithContentDescription("Buzz").assertExists()
+        view = view.copy(you = "a")
+        rule.onNodeWithText("You said Belgrade. It’s open again.").assertExists()
+        rule.onNodeWithText("Hetty and Catherine can still buzz").assertExists()
+        view = won.copy(you = "c")
+        rule.onNodeWithText("Ann got it").assertExists()
     }
 
     @Test fun `a game can be played by touch`() {

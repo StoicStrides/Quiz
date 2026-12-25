@@ -3,7 +3,6 @@ package app.quid
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -65,6 +64,10 @@ data class Board(
     val leftMs: Long?,
     /** Takes the place of the timer. */
     val headline: String? = null,
+    /** A line under it that says what just happened. */
+    val note: String? = null,
+    /** Fills the screen with a player's colour instead of the subject's. */
+    val wash: Color? = null,
     val canAnswer: Boolean = true,
     /** There are only seconds to answer, so the answers have to be in sight. */
     val hurry: Boolean = false,
@@ -75,7 +78,8 @@ data class Board(
 @Composable
 fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable ColumnScope.() -> Unit = {}, foot: @Composable ColumnScope.() -> Unit) {
     val tone = LocalTone.current
-    val subject = board.category.color
+    val subject = board.wash ?: tone.color(board.category)
+    val full = board.wash != null || tone.filled
     val coins = remember { Coins() }
     val spots = remember { arrayOfNulls<Offset>(8) }
 
@@ -98,12 +102,12 @@ fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable Column
     CoinShower(coins) {
         // By day the subject's colour fills the screen. In the dark it lights the timer and the numbers instead.
         Page(
-            Modifier.flood(if (tone.dark) tone.back else subject),
+            Modifier.flood(if (board.wash != null) tone.wash(subject) else tone.ground(subject), middle = board.wash != null),
             bottom = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     board.options.forEachIndexed { i, option ->
                         Box(Modifier.onGloballyPositioned { spots[i] = it.boundsInRoot().center }.arrive(board.key, i + 1)) {
-                            Option(i, option, subject, board.marks[i], board.canAnswer) { onAnswer(i) }
+                            Option(i, option, tone.accent(subject, full), tone.onAccent(subject, full), board.marks[i], board.canAnswer, asleep = board.wash != null && !board.canAnswer) { onAnswer(i) }
                         }
                     }
                 }
@@ -121,8 +125,9 @@ fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable Column
                 if (board.headline != null) Text(
                     board.headline, Modifier.arrive(board.headline).semantics { liveRegion = LiveRegionMode.Assertive },
                     fontSize = 25.sp, lineHeight = 28.sp, fontWeight = FontWeight.W900,
-                ) else if (left != null && limit != null) TimeLeft(left, limit, if (tone.dark) subject else tone.ink, board.key)
+                ) else if (left != null && limit != null) TimeLeft(left, limit, tone.accent(subject, full), board.key)
             }
+            if (board.note != null) Text(board.note, Modifier.padding(top = 2.dp).arrive(board.note).semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.W700)
             val length = board.text.length
             Text(
                 board.text, Modifier.padding(top = 20.dp).arrive(board.key).semantics { heading() },
@@ -145,7 +150,7 @@ fun TimeLeft(left: Long, limit: Long, color: Color, key: Any) = Row(Modifier.fil
         Feel.countdown(seconds)
         if (Motion.reduced) return@LaunchedEffect
         beat.snapTo(1.45f)
-        beat.animateTo(1f, spring(0.45f, 300f))
+        beat.animateTo(1f, Motion.spring(0.45f, 300f))
     }
     Box(Modifier.weight(1f).height(12.dp).clearAndSetSemantics { }.drawBehind {
         val round = CornerRadius(size.height / 2)
@@ -163,11 +168,11 @@ fun TimeLeft(left: Long, limit: Long, color: Color, key: Any) = Row(Modifier.fil
 
 /** An answer to press. The numbers are the ones you'll be able to say out loud. */
 @Composable
-private fun Option(index: Int, text: String, subject: Color, mark: Mark, enabled: Boolean, onClick: () -> Unit) {
+private fun Option(index: Int, text: String, badge: Color, onBadge: Color, mark: Mark, enabled: Boolean, asleep: Boolean, onClick: () -> Unit) {
     val tone = LocalTone.current
     val solid = mark == Mark.RIGHT
     val press = rememberPress(0.96f)
-    val rest = animateFloatAsState(if (mark == Mark.REST) 0.55f else 1f, tween(200), label = "rest")
+    val rest = animateFloatAsState(if (mark == Mark.REST || asleep && mark == Mark.OPEN) 0.55f else 1f, tween(200), label = "rest")
     Surface(
         onClick,
         press.shrink().pop(mark == Mark.RIGHT).shake(mark == Mark.WRONG).fillMaxWidth().alpha(rest.value).semantics {
@@ -184,12 +189,11 @@ private fun Option(index: Int, text: String, subject: Color, mark: Mark, enabled
         interactionSource = press.source,
     ) {
         Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 9.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            val badge = if (tone.dark) subject else tone.ink
             Box(Modifier.size(32.dp).clip(CircleShape).background(if (mark == Mark.OPEN || mark == Mark.REST) badge else Color.Transparent), Alignment.Center) {
                 when (mark) {
                     Mark.RIGHT -> Tick(tone.back, 24.dp)
                     Mark.WRONG -> Cross(tone.ink, 24.dp)
-                    else -> Text("${index + 1}", color = if (tone.dark) tone.back else tone.slab, fontWeight = FontWeight.W900, fontSize = 18.sp)
+                    else -> Text("${index + 1}", color = onBadge, fontWeight = FontWeight.W900, fontSize = 18.sp)
                 }
             }
             Text(text, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.W700)

@@ -8,10 +8,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,8 +56,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +71,17 @@ import app.quid.core.Stage
 import app.quid.core.Turn
 import app.quid.core.View
 import kotlinx.coroutines.delay
+import java.util.Locale
 import kotlin.math.PI
+
+/** A player's own colour. */
+@Composable
+private fun Dot(seat: Int, size: Dp) = Box(Modifier.size(size).clip(CircleShape).background(seatColor(seat)).border(1.5.dp, Ink.copy(alpha = 0.5f), CircleShape))
+
+private fun names(those: List<String>) = if (those.size < 2) those.joinToString() else those.dropLast(1).joinToString() + " and " + those.last()
+
+/** 84 becomes 0.08. */
+private fun seconds(ms: Long) = String.format(Locale.UK, if (ms < 10) "%.3f" else "%.2f", ms / 1000.0)
 
 private fun number(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 
@@ -75,16 +89,18 @@ private fun number(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 @Composable
 private fun TurningCoin(size: Dp) {
     val turn by rememberInfiniteTransition(label = "coin").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1_700, easing = LinearEasing)), label = "turn")
-    Canvas(Modifier.size(size)) { coin(center, this.size.width * 0.44f, if (Motion.reduced) 0f else turn, outline = true) }
+    val look = LocalTone.current.coin()
+    Canvas(Modifier.size(size)) { coin(look, center, this.size.width * 0.44f, if (Motion.reduced) 0f else turn, outline = true) }
 }
 
 /** The number of the game, on a coin that spins to a stop. */
 @Composable
 private fun NumberCoin(number: Int, size: Dp) {
     val turn = remember(number) { Animatable(if (Motion.reduced) 0f else 4 * PI.toFloat()) }
-    LaunchedEffect(number) { turn.animateTo(0f, spring(0.75f, 28f)) }
+    val look = LocalTone.current.coin()
+    LaunchedEffect(number) { turn.animateTo(0f, Motion.spring(0.75f, 28f)) }
     Box(Modifier.size(size), Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) { coin(center, this.size.width * 0.44f, turn.value, outline = true) }
+        Canvas(Modifier.fillMaxSize()) { coin(look, center, this.size.width * 0.44f, turn.value, outline = true) }
         Text(
             "$number", Modifier.graphicsLayer { alpha = (1f - turn.value * 0.8f).coerceIn(0f, 1f) }, color = Ink,
             fontSize = (size.value * 0.27f).sp, fontWeight = FontWeight.W900, letterSpacing = (-1).sp, softWrap = false,
@@ -146,15 +162,16 @@ fun LobbyScreen(view: View, problem: String?, onStart: () -> Unit, onRemove: (St
         Box(Modifier.fillMaxWidth().padding(top = 18.dp).semantics(mergeDescendants = true) { contentDescription = "Game number ${view.number}" }, Alignment.Center) { NumberCoin(view.number, 190.dp) }
         Heading("Players")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (seat in view.seats) key(seat.key) {
+            view.seats.forEachIndexed { i, seat -> key(seat.key) {
                 Surface(Modifier.fillMaxWidth().arrive(seat.key), shape = Corner, color = tone.slab, contentColor = tone.ink) {
-                    Row(Modifier.heightIn(min = 54.dp).padding(start = 16.dp, end = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Row(Modifier.heightIn(min = 54.dp).padding(start = 16.dp, end = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        Dot(i, 20.dp)
                         Text(seat.name + if (seat.key == view.you) " (you)" else "", Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.W700)
                         if (view.hosting && seat.key != view.you) QuietButton("Remove") { onRemove(seat.key) }
                         else if (seat.key == view.host) Text("Host", Modifier.padding(end = 6.dp), color = tone.soft)
                     }
                 }
-            }
+            } }
         }
     }
 }
@@ -215,6 +232,9 @@ fun PartyScreen(
             view.you in view.picks -> if (view.picks[view.you] == null) "You’re sitting this one out" else "Not this time"
             else -> null
         },
+        note = note(view, mine),
+        // Every phone in the room turns the colour of whoever buzzed, and stays that way if they got it.
+        wash = (view.holder ?: view.winner)?.let { who -> view.seats.indexOfFirst { it.key == who } }?.takeIf { it >= 0 }?.let(::seatColor),
         canAnswer = view.stage == Stage.HELD && mine && answered != view.turn && !lost,
         hurry = view.stage == Stage.HELD && mine,
         // The buzz of failure is only for the one who got it wrong.
@@ -229,16 +249,44 @@ fun PartyScreen(
                     else Text("Waiting for ${view.name(view.host)}", Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.W700)
                 }
                 view.stage == Stage.HELD -> Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                    Text(if (mine) "Choose your answer" else "Can $held answer it?", Modifier.fillMaxWidth().arrive(view.turn to view.holder), textAlign = TextAlign.Center, fontSize = 22.sp, fontWeight = FontWeight.W700)
-                    TimeLeft(answerLeft, Game.ANSWER_MS, LocalTone.current.ink, view.turn)
+                    Text(if (mine) "Choose your answer" else if (view.you in view.picks) "Can $held get it?" else "If $held is wrong, you can buzz", Modifier.fillMaxWidth().arrive(view.turn to view.holder), textAlign = TextAlign.Center, fontSize = 22.sp, fontWeight = FontWeight.W700)
+                    TimeLeft(answerLeft, Game.ANSWER_MS, LocalTone.current.accent(seatColor(view.seats.indexOfFirst { it.key == view.holder }), full = true), view.turn)
                 }
-                view.you in view.picks || lost -> {}
+                lost -> {}
+                view.you in view.picks -> {
+                    val still = view.seats.filter { it.here && it.key !in view.picks }.map { it.name }
+                    Text(
+                        if (still.isEmpty()) "" else "${names(still)} can still buzz", Modifier.fillMaxWidth().arrive(still.size),
+                        textAlign = TextAlign.Center, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.W700,
+                    )
+                }
                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Buzzer(view.turn, down = pressed == view.turn) { reaction -> if (pressed != view.turn) { pressed = view.turn; onBuzz(view.turn, reaction) } }
+                    Buzzer(view.turn, LocalTone.current.coin(LocalTone.current.color(view.category)), down = pressed == view.turn) { reaction -> if (pressed != view.turn) { pressed = view.turn; onBuzz(view.turn, reaction) } }
                     QuietButton("Pass", Modifier.alpha(if (pressed == view.turn) 0f else 1f)) { if (pressed != view.turn) onPass(view.turn) }
                 }
             }
         }
+    }
+}
+
+/** What just happened, for everyone to see. */
+private fun note(view: View, mine: Boolean): String? {
+    val held = view.name(view.holder)
+    return when (view.stage) {
+        Stage.HELD -> {
+            val closest = view.behind.minByOrNull { it.value }
+            val me = view.behind[view.you]
+            when {
+                mine && closest != null -> "${seconds(closest.value)} seconds ahead of ${view.name(closest.key)}"
+                me != null -> "$held beat you by ${seconds(me)} seconds"
+                else -> null
+            }
+        }
+        // The last wrong answer, once the question is open again.
+        Stage.OPEN -> view.picks.entries.lastOrNull { it.value != null }?.takeIf { view.turn.go > 0 }?.let { (who, option) ->
+            "${if (who == view.you) "You" else view.name(who)} said ${view.options[option!!]}. It’s open again."
+        } ?: if (view.turn.go > 0) "No answer in time. It’s open again." else null
+        else -> null
     }
 }
 
@@ -247,7 +295,7 @@ fun PartyScreen(
  * until the finger lifts or the phone gets round to it.
  */
 @Composable
-private fun Buzzer(turn: Turn, down: Boolean, onBuzz: (Long) -> Unit) {
+private fun Buzzer(turn: Turn, look: Coin, down: Boolean, onBuzz: (Long) -> Unit) {
     var shownAt by remember(turn) { mutableLongStateOf(0) }
     LaunchedEffect(turn) {
         repeat(2) { withFrameNanos { } }
@@ -259,7 +307,7 @@ private fun Buzzer(turn: Turn, down: Boolean, onBuzz: (Long) -> Unit) {
             onBuzz((at - shownAt).coerceAtLeast(0))
         }
     }
-    val sink = animateFloatAsState(if (down) 1f else 0f, spring(0.5f, 1_600f), label = "sink")
+    val sink = animateFloatAsState(if (down) 1f else 0f, Motion.spring(0.5f, 1_600f), label = "sink")
     val breath by rememberInfiniteTransition(label = "breath").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "breath")
     val wave = remember(turn) { Animatable(0f) }
     LaunchedEffect(down) { if (down && !Motion.reduced) wave.animateTo(1f, tween(700)) }
@@ -279,9 +327,9 @@ private fun Buzzer(turn: Turn, down: Boolean, onBuzz: (Long) -> Unit) {
                 drawCircle(ink.copy(alpha = 0.35f * (1f - w)), r + w * 150.dp.toPx(), center, style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx() * (1f - w) + 1f))
             }
             // Its side, which disappears as it goes down.
-            coin(top, r, outline = true)
-            coinSide(top, r, deep * (1f - sink.value))
-            coin(top, r)
+            coin(look, top, r, outline = true)
+            coinSide(look, top, r, deep * (1f - sink.value))
+            coin(look, top, r)
         }
         Text(
             if (down) "Buzzed" else "Buzz", Modifier.graphicsLayer { translationY = (-5.5f + 11f * sink.value).dp.toPx() }.clearAndSetSemantics { },
@@ -296,18 +344,21 @@ private fun Buzzer(turn: Turn, down: Boolean, onBuzz: (Long) -> Unit) {
 private fun Players(view: View) {
     val tone = LocalTone.current
     FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
-        for (seat in view.seats) key(seat.key) {
+        view.seats.forEachIndexed { i, seat -> key(seat.key) {
             val on = seat.key == view.holder || view.stage == Stage.SHOWN && seat.key == view.winner
             Surface(
                 Modifier.alpha(if (seat.here) 1f else 0.4f).pop(on), shape = Corner,
                 color = if (on) tone.ink else tone.ink.copy(alpha = 0.12f), contentColor = if (on) tone.back else tone.ink,
             ) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(6.dp)) {
-                    Text(if (seat.key == view.you) "You" else seat.name, fontSize = 15.sp, fontWeight = FontWeight.W700)
+                // Crossed out once they've had their go, so you can see who's left to beat.
+                val out = view.stage != Stage.SHOWN && seat.key in view.picks
+                Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp).semantics(mergeDescendants = true) { if (out) stateDescription = "Out of this question" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Dot(i, 12.dp)
+                    Text(if (seat.key == view.you) "You" else seat.name, fontSize = 15.sp, fontWeight = FontWeight.W700, textDecoration = if (out) TextDecoration.LineThrough else null)
                     Text("${seat.score}", fontSize = 15.sp, fontWeight = FontWeight.W900)
                 }
             }
-        }
+        } }
     }
 }
 
@@ -353,23 +404,27 @@ fun TableScreen(view: View, onAgain: () -> Unit, onLobby: () -> Unit, onLeave: (
             )
             Text("Out of ${number(view.total, "question")}", Modifier.padding(top = 4.dp, bottom = 18.dp), color = tone.soft)
             // From last place up to first, so the winner lands last.
-            table.forEachIndexed { i, seat -> key(seat.key) { Standing(seat, seat.key == view.you, best, table.size - i, i in winners.indices) } }
+            table.forEachIndexed { i, seat -> key(seat.key) { Standing(seat, view.seats.indexOf(seat), seat.key == view.you, best, table.size - i, i in winners.indices) } }
         }
     }
 }
 
 @Composable
-private fun Standing(seat: Seat, you: Boolean, best: Int, order: Int, won: Boolean) {
+private fun Standing(seat: Seat, place: Int, you: Boolean, best: Int, order: Int, won: Boolean) {
     val tone = LocalTone.current
+    val look = tone.coin()
     val grow = remember { Animatable(if (Motion.reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
         delay(170L * order)
         Feel.count(order * 3)
-        grow.animateTo(1f, spring(0.6f, 200f))
+        grow.animateTo(1f, Motion.spring(0.6f, 200f))
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics(mergeDescendants = true) { }) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(if (you) "You" else seat.name, fontSize = 20.sp, fontWeight = FontWeight.W700)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (you) "You" else seat.name, fontSize = 20.sp, fontWeight = FontWeight.W700)
+                if (won) Canvas(Modifier.size(24.dp)) { coin(look, center, size.width * 0.42f, (1f - grow.value) * 9f, outline = true) }
+            }
             Text("${seat.score}", fontSize = 24.sp, fontWeight = FontWeight.W900)
         }
         val share = if (best == 0) 0f else seat.score / best.toFloat()
@@ -377,7 +432,7 @@ private fun Standing(seat: Seat, you: Boolean, best: Int, order: Int, won: Boole
             val round = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
             drawRoundRect(tone.ink.copy(alpha = 0.1f), cornerRadius = round)
             val w = (size.width * share * grow.value).coerceAtLeast(0f)
-            if (w > 0f) drawRoundRect(if (won) Gold else tone.ink.copy(alpha = 0.55f), size = size.copy(width = w.coerceAtLeast(size.height)), cornerRadius = round)
+            if (w > 0f) drawRoundRect(seatColor(place), size = size.copy(width = w.coerceAtLeast(size.height)), cornerRadius = round)
         }
     }
 }

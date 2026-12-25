@@ -22,6 +22,9 @@ data class Choices(
     /** 0 is off, 1 is light and 2 is full. */
     val vibration: Int = 2,
     val sounds: Boolean = true,
+    /** What this phone's buzzer sounds like. */
+    val horn: Horn = Horn.BUZZ,
+    val style: Style = Style(),
 )
 
 /** Everything that Quid keeps. It's all in the app's own private folder on this phone. */
@@ -42,6 +45,13 @@ class Store(private val context: Context) {
                 name = prefs.getString("name", null).orEmpty(),
                 vibration = prefs.getInt("vibration", 2),
                 sounds = prefs.getBoolean("sounds", true),
+                horn = pick("horn", Horn.BUZZ),
+                style = Style().run {
+                    Style(
+                        pick("mode", mode), pick("palette", palette), prefs.getFloat("hue", hue), pick("fill", fill), pick("metal", metal),
+                        pick("moves", moves), pick("shower", shower), pick("corners", corners), pick("letters", letters),
+                    )
+                },
             )
         }
         set(value) = prefs.edit()
@@ -53,7 +63,14 @@ class Store(private val context: Context) {
             .putString("name", value.name)
             .putInt("vibration", value.vibration)
             .putBoolean("sounds", value.sounds)
+            .putString("horn", value.horn.name)
+            .apply { value.style.run { listOf("mode" to mode, "palette" to palette, "fill" to fill, "metal" to metal, "moves" to moves, "shower" to shower, "corners" to corners, "letters" to letters) }.forEach { (key, chosen) -> putString(key, chosen.name) } }
+            .putFloat("hue", value.style.hue)
             .apply()
+
+    /** What was chosen before, or [usual] if that's gone or was never chosen. */
+    private inline fun <reified T : Enum<T>> pick(key: String, usual: T): T =
+        enumValues<T>().firstOrNull { it.name == prefs.getString(key, null) } ?: usual
 
     fun pack(name: String): List<Question> =
         context.assets.open("$name.tsv").bufferedReader().useLines { Question.read(it) }

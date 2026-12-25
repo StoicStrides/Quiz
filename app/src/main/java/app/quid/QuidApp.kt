@@ -55,6 +55,7 @@ private data class Scene(val kind: String, val game: Game? = null, val view: Vie
 @Composable
 fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
     var about by rememberSaveable { mutableStateOf(false) }
+    var styling by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     val game = model.game
     val view = party.view
@@ -65,6 +66,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
         party.step != Step.OFF && view != null -> Scene(
             when (view.stage) { Stage.LOBBY -> "lobby"; Stage.OVER -> "table"; else -> "party" }, view = view,
         )
+        styling -> Scene("look")
         about -> Scene("settings")
         else -> Scene("home")
     }
@@ -79,6 +81,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
 
     when (scene.kind) {
         "home" -> {}
+        "look" -> BackHandler { styling = false }
         "settings" -> BackHandler { about = false }
         "score" -> BackHandler { model.leave() }
         "game", "party", "lobby", "table" -> BackHandler { leaving = true }
@@ -105,6 +108,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
                 )
             }
             "table" -> TableScreen(now.view!!, onAgain = { party.begin(model) }, onLobby = { party.lobby() }, onLeave = { leaving = true })
+            "look" -> LookScreen(choices, model::choose) { styling = false }
             "settings" -> {
                 val context = LocalContext.current
                 AboutScreen(
@@ -114,7 +118,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, model.removedAsText())
                         context.startActivity(Intent.createChooser(send, null))
                     },
-                    onBack = { about = false },
+                    onLook = { styling = true }, onBack = { about = false },
                 )
             }
             else -> HomeScreen(

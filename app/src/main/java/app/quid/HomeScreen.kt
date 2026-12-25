@@ -3,10 +3,10 @@ package app.quid
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -142,7 +143,7 @@ private fun Title() {
             val y = remember(drops) { Animatable(if (Motion.reduced) 0f else -1f) }
             LaunchedEffect(drops) {
                 delay(60L * i)
-                y.animateTo(0f, spring(0.42f, 260f))
+                y.animateTo(0f, Motion.spring(0.42f, 260f))
             }
             Text(
                 "$letter", Modifier.graphicsLayer { translationY = y.value * 46.dp.toPx(); rotationZ = y.value * if (i % 2 == 0) 9f else -9f },
@@ -173,11 +174,11 @@ private fun Subject(category: Category, on: Boolean, modifier: Modifier, onToggl
     val tone = LocalTone.current
     val ink = if (on) Ink else tone.soft
     val press = rememberPress(0.93f)
-    val fill by animateColorAsState(category.color.copy(alpha = if (on) 1f else 0f), tween(200), label = "fill")
+    val fill by animateColorAsState(tone.color(category).copy(alpha = if (on) 1f else 0f), tween(200), label = "fill")
     Surface(
         modifier.then(press.shrink()).clip(Corner).toggleable(on, press.source, LocalIndication.current, role = Role.Checkbox) { Feel.toggle(it); onToggle() },
         shape = Corner, color = fill, contentColor = ink,
-        border = BorderStroke(1.5.dp, if (on) category.color else tone.ink.copy(alpha = 0.3f)),
+        border = BorderStroke(1.5.dp, if (on) tone.color(category) else tone.ink.copy(alpha = 0.3f)),
     ) {
         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(category.title, Modifier.weight(1f), fontWeight = FontWeight.W700)
@@ -208,12 +209,23 @@ private fun Turn(title: String, about: String, on: Boolean, onTurn: (Boolean) ->
 @Composable
 fun AboutScreen(
     choices: Choices, checked: Int, extra: Int, seenAny: Boolean, removed: Int,
-    onChoose: (Choices) -> Unit, onForget: () -> Unit, onRestore: () -> Unit, onSend: () -> Unit, onBack: () -> Unit,
+    onChoose: (Choices) -> Unit, onForget: () -> Unit, onRestore: () -> Unit, onSend: () -> Unit, onLook: () -> Unit, onBack: () -> Unit,
 ) {
     val tone = LocalTone.current
     var asking by remember { mutableStateOf(false) }
     Page(Modifier.background(tone.back), bottom = { BigButton("Done", onClick = onBack) }) {
         Text("Settings", Modifier.semantics { heading() }, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.W900)
+        val press = rememberPress(0.96f)
+        Surface({ Feel.tap(); onLook() }, press.shrink().fillMaxWidth().padding(top = 18.dp), shape = Corner, color = tone.slab, contentColor = tone.ink, interactionSource = press.source) {
+            Row(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                val look = tone.coin()
+                Canvas(Modifier.size(44.dp)) { coin(look, center, size.width * 0.44f, outline = true) }
+                Column(Modifier.weight(1f)) {
+                    Text("Make it yours", fontSize = 19.sp, fontWeight = FontWeight.W700)
+                    Text("Themes, colours, movement and your buzzer", color = tone.soft)
+                }
+            }
+        }
         Heading("Vibration")
         OneOf(listOf(0 to "Off", 1 to "Light", 2 to "Full"), choices.vibration) { onChoose(choices.copy(vibration = it)); Feel.right() }
         Turn("Sounds", "Not while your phone is on silent or vibrate.", choices.sounds) { onChoose(choices.copy(sounds = it)) }

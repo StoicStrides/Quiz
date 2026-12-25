@@ -61,6 +61,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     private fun feel(value: Choices) {
         Feel.vibration = value.vibration
         Feel.sounds = value.sounds
+        Feel.horn = value.horn
     }
 
     fun choose(value: Choices) {

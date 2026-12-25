@@ -7,7 +7,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 /** Goes up whenever phones with the old number couldn't follow the new one. */
-const val VERSION = 1
+const val VERSION = 2
 
 /** Points at one opening of one question, so that a buzz that arrives late can't count for the next one. */
 data class Turn(val game: Int, val question: Int, val go: Int)
@@ -39,6 +39,8 @@ data class View(
     val picks: Map<String, Int?> = emptyMap(),
     val right: Int? = null,
     val winner: String? = null,
+    /** Who else buzzed for the question that [holder] is answering, and how many milliseconds later. */
+    val behind: Map<String, Long> = emptyMap(),
 ) {
     val hosting: Boolean get() = you == host
     fun name(key: String?): String = seats.firstOrNull { it.key == key }?.name ?: "Someone"
@@ -139,6 +141,8 @@ private fun DataOutputStream.put(v: View) {
     writeByte(v.picks.size)
     for ((player, option) in v.picks) { writeUTF(player); writeByte(option ?: -1) }
     writeByte(v.right ?: -1); writeUTF(v.winner.orEmpty())
+    writeByte(v.behind.size)
+    for ((player, ms) in v.behind) { writeUTF(player); writeInt(ms.coerceIn(0, 600_000).toInt()) }
 }
 
 private fun DataInputStream.view(): View {
@@ -154,5 +158,6 @@ private fun DataInputStream.view(): View {
         options = List(readUnsignedByte()) { readUTF() },
         picks = List(readUnsignedByte()) { readUTF() to option() }.toMap(),
         right = option(), winner = key(),
+        behind = List(readUnsignedByte()) { readUTF() to readInt().toLong() }.toMap(),
     )
 }

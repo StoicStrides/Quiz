@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,8 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-val Corner = RoundedCornerShape(14.dp)
 
 /**
  * One column that fills the screen, with [bottom] resting at the foot of it. When the text is too big to
@@ -102,11 +99,17 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit
 fun Heading(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.padding(top = 22.dp, bottom = 8.dp).semantics { heading() }, fontWeight = FontWeight.W700, fontSize = 17.sp)
 
-/** One choice out of a few, side by side. */
+/** One choice out of a few, side by side. Those that don't fit go onto another row. */
 @Composable
 fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
+    val across = if (options.size <= 4 && options.sumOf { it.second.length } <= 26) options.size else if (options.size == 4) 2 else 3
+    Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) { for (row in options.chunked(across)) OneRow(row, chosen, onChoose) }
+}
+
+@Composable
+private fun <T> OneRow(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
     val tone = LocalTone.current
-    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         for ((value, label) in options) {
             val on = value == chosen
             val press = rememberPress(0.92f)

@@ -21,6 +21,8 @@
 - **The host decides everything** and sends each phone the whole state of the game after every change. A phone that drops
   out only needs the next one to catch up. `Host` and `Guest` talk through a `Wire`, which knows nothing about Bluetooth, so
   a long-distance edition only needs another kind of `Wire`.
+- **Everyone's own look.** A `Style` is kept on each phone and never sent to the others. Players' colours are the exception:
+  they're the same on every phone, so the room can see who has buzzed.
 - **Movement.** Springs, haptics and sound live in `Motion.kt` and `Feel.kt`, in the style of Sonus and Filex.
 - **No repeats for anyone.** Phones share what each player has seen, and `Picker` only uses questions that are new to
   everyone. When those run out, it uses the ones seen longest ago. The host sends the question itself, so phones with

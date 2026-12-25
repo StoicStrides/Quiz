@@ -25,6 +25,14 @@ Two to eight phones can play together. They need to be in the same room, with Bl
 Each phone times its own player, from when the question appears to when a finger touches the buzzer, so a slow
 connection doesn't cost you the point. A phone that loses its connection gets back in by itself, with its score.
 
+When someone buzzes, every phone turns their colour, says how close it was, and shows what they answered.
+
+## Make it yours
+
+**Settings → Make it yours** changes the theme, colours, coin, buzzer sound, movement, corners and typeface, with a
+preview. It only changes that phone, so everyone in a game can have a look of their own. Whatever you choose stays easy to
+read; a test checks every combination.
+
 Vibration and sounds are in **Settings**. Quid also follows Android's "Remove animations" and touch-vibration settings.
 
 [PLAN.md](PLAN.md) says what comes next.

@@ -45,6 +45,8 @@ class Host(
     /** Buzzes for the question that's open, which haven't been compared yet: who, and how quick they were. */
     private val buzzes = LinkedHashMap<String, Long>()
     private var compareAt = 0L
+    private var best = 0L
+    private var behind: Map<String, Long> = emptyMap()
     private var openedWith: Long? = null
     private var lateSince: Long? = null
     private var tickedAt = now()
@@ -156,8 +158,14 @@ class Host(
 
     private fun buzz(key: String, turn: Turn, reactionMs: Long) {
         val running = game ?: return
-        if (turn != turn() || running.holder != null || !running.canPlay(key) || key in buzzes) return
+        if (turn != turn() || !running.canPlay(key) || key in buzzes) return
         val reaction = reactionMs.coerceAtLeast(0)
+        if (running.holder != null) {
+            // Too late to win, but it's fun to know how close it was.
+            if (key == running.holder || key in behind) return
+            behind = behind + (key to (reaction - best).coerceAtLeast(0))
+            return tell()
+        }
         if (openedWith.let { it != null && reaction > it + SPARE }) return
         if (buzzes.isEmpty()) compareAt = now() + slowest(others(running))
         buzzes[key] = reaction
@@ -171,8 +179,10 @@ class Host(
     private fun compareIfReady() {
         val running = game ?: return
         if (buzzes.isEmpty() || others(running).isNotEmpty() && now() < compareAt) return
-        val best = buzzes.values.min()
-        play(Move.Buzz(buzzes.filterValues { it == best }.keys.random(random)))
+        best = buzzes.values.min()
+        val first = buzzes.filterValues { it == best }.keys.random(random)
+        behind = (buzzes - first).mapValues { it.value - best }
+        play(Move.Buzz(first))
     }
 
     private fun answer(key: String, turn: Turn, option: Int) {
@@ -199,7 +209,10 @@ class Host(
         game = after
         val opened = before == null || before.index != after.index || before.go != after.go || before.results.size > after.results.size
         if (opened || after.holder != before?.holder || after.shown != null) buzzes.clear()
-        if (opened) openedWith = after.leftMs
+        if (opened) {
+            openedWith = after.leftMs
+            behind = emptyMap()
+        }
         if (opened || after.holder != before?.holder) lateSince = null
         // Everyone who can see the question has now seen it.
         if (!after.over && (before == null || before.index != after.index || before.results.size > after.results.size)) {
@@ -262,7 +275,7 @@ class Host(
             total = running.questions.size, limitMs = running.limitMs, leftMs = running.leftMs,
             answerMs = running.answerMs, holder = running.holder,
             id = asked.question.id, category = asked.question.category, text = asked.question.text, options = asked.options,
-            picks = running.picks, right = if (shown != null) asked.right else null, winner = shown?.winner,
+            picks = running.picks, right = if (shown != null) asked.right else null, winner = shown?.winner, behind = behind,
         )
     }
 

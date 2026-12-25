@@ -15,7 +15,11 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sin
+
+/** What a buzzer can sound like. */
+enum class Horn(val title: String) { BUZZ("Buzzer"), BELL("Bell"), HORN("Klaxon"), BOING("Boing"), LASER("Laser") }
 
 /**
  * Every vibration and sound in Quid. The vibrations are built the way Sonus and Filex build theirs. The phone's own
@@ -25,6 +29,7 @@ object Feel {
     /** 0 is off, 1 is light and 2 is full. */
     @Volatile var vibration = 2
     @Volatile var sounds = true
+    @Volatile var horn = Horn.BUZZ
 
     private class P(val prim: Int, val scale: Float, val delay: Int = 0)
 
@@ -99,7 +104,16 @@ object Feel {
     fun buzzed(seat: Int) {
         send(VibrationEffect.EFFECT_HEAVY_CLICK, P(RISE, 1f), P(THUD, 1f), P(CLICK, 0.8f, 60), P(CLICK, 0.6f, 60))
         val note = listOf(196f, 262f, 330f, 233f, 392f, 294f, 440f, 349f)[seat.mod(8)]
-        play(Note(note, 0, 420, 0.3f, buzz = true), Note(note * 1.5f, 0, 420, 0.12f, buzz = true))
+        sound(note)
+    }
+
+    /** This phone's buzzer, on its own. */
+    fun sound(note: Float = 262f) = when (horn) {
+        Horn.BUZZ -> play(Note(note, 0, 420, 0.3f, buzz = true), Note(note * 1.5f, 0, 420, 0.12f, buzz = true))
+        Horn.BELL -> play(Note(note * 3, 0, 900, 0.3f), Note(note * 8.27f, 0, 500, 0.12f), Note(note * 3, 170, 900, 0.3f), Note(note * 8.27f, 170, 500, 0.12f))
+        Horn.HORN -> play(Note(note * 0.75f, 0, 190, 0.34f, buzz = true, to = note * 1.1f), Note(note * 1.1f, 190, 330, 0.34f, buzz = true, to = note * 0.6f))
+        Horn.BOING -> play(Note(note * 0.8f, 0, 420, 0.5f, to = note * 2.4f), Note(note * 2.2f, 150, 330, 0.24f, to = note))
+        Horn.LASER -> play(Note(note * 9, 0, 260, 0.3f, to = note * 0.8f), Note(note * 9, 140, 300, 0.26f, to = note * 0.7f))
     }
 
     fun beaten() = send(VibrationEffect.EFFECT_CLICK, P(CLICK, 0.5f), P(LOW, 0.5f, 50))
@@ -123,7 +137,7 @@ object Feel {
 
     // --- Sounds, made here rather than kept as files ---
 
-    private class Note(val pitch: Float, val at: Int, val ms: Int, val volume: Float, val buzz: Boolean = false)
+    private class Note(val pitch: Float, val at: Int, val ms: Int, val volume: Float, val buzz: Boolean = false, /** Where it slides to. */ val to: Float = pitch)
 
     private const val RATE = 24_000
 
@@ -133,15 +147,18 @@ object Feel {
             runCatching {
                 val length = notes.maxOf { it.at + it.ms }
                 val wave = FloatArray(RATE * length / 1000)
-                for (n in notes) for (i in 0 until RATE * n.ms / 1000) {
+                for (n in notes) {
+                  var turn = 0f
+                  for (i in 0 until RATE * n.ms / 1000) {
                     val at = RATE * n.at / 1000 + i
                     if (at >= wave.size) break
                     val t = i / RATE.toFloat()
-                    val turn = 2 * PI.toFloat() * n.pitch * t
+                    turn = (turn + 2 * PI.toFloat() / RATE * n.pitch * (n.to / n.pitch).pow(t * 1000 / n.ms)) % (2 * PI.toFloat())
                     val body = if (n.buzz) sin(turn) + sin(3 * turn) / 2.4f + sin(5 * turn) / 4f + sin(7 * turn) / 6f else sin(turn) + sin(2 * turn) * 0.25f
                     val left = (n.ms / 1000f - t).coerceAtLeast(0f)
                     val shape = (t / 0.004f).coerceAtMost(1f) * (left / 0.03f).coerceAtMost(1f) * if (n.buzz) 1f else exp(-t * 7f)
                     wave[at] += body * shape * n.volume
+                  }
                 }
                 val pcm = ShortArray(wave.size) { (wave[it].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort() }
                 val track = AudioTrack.Builder()
