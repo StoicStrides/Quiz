@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Quid" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="ink">#1A1512</color>
+    <!-- What shows for a moment while Quid opens. The same as the first screen, so nothing flashes. -->
+    <color name="back">#FBF8F1</color>
+
+    <style name="Quid" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/back</item>
+        <item name="android:windowSplashScreenBackground">@color/back</item>
+    </style>
 </resources>

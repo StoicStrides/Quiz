@@ -70,6 +70,20 @@ jobs:
             exit 1
           fi
 
+      # Fails rather than hand out an app that can't update the one already installed.
+      - name: Check who signed it
+        env:
+          EXPECTED: b8290e11a58f6a442ce0c11f5fdf2fdb6607f468b7c9acc159d5703bacd1af32
+        run: |
+          signer=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs Quid.apk \
+            | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          if [ "$signer" = "$EXPECTED" ]; then
+            echo "::notice title=Signature::Signed with the permanent Quid key"
+          elif [ -n "$QUID_KEYSTORE" ]; then
+            echo "::error title=Signature::Signed with an unexpected key: $signer"
+            exit 1
+          fi
+
       - name: Keep test results and pictures of the screens
         if: always()
         uses: actions/upload-artifact@v4

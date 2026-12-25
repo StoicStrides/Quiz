@@ -5,6 +5,7 @@
     <!-- allowBackup is off because Android's backup would copy the game history to Google. -->
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="Quid"
         android:supportsRtl="true"
         android:theme="@style/Quid">
