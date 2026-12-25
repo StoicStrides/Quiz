@@ -2,10 +2,10 @@
 
 | Stage | What it adds | Done when |
 |---|---|---|
-| **1. Quiz engine** (built) | Touch quiz for one player, 15,300 checked questions at three levels, no repeats | A whole game works in aeroplane mode |
+| **1. Quiz engine** (built) | Touch quiz for one player, 17,000 checked questions at three levels, six ways to answer, no repeats | A whole game works in aeroplane mode |
 | **2. Buzzers** (built, needs trying on three phones) | One phone hosts and the others join over Bluetooth, with the same question on every phone | Three phones finish a game, even if one drops out and rejoins |
-| **3. Voice controls** | Questions read aloud, spoken commands and spoken multiple choice | A whole game works without touching the phone |
-| **4. Spoken answers** | Free answers, near misses, "I was right" | It copes with real voices in a noisy room |
+| **3. Voice controls** (built, needs trying on real phones) | Questions read aloud, spoken commands and spoken answers, for one player | A whole game works without touching the phone |
+| **4. Better hearing** | "I was right", answering before it's finished reading, buzzers by voice | It copes with real voices in a noisy room |
 | **5. Voice recognition** | Knows who is speaking | It's reliable for players who have enrolled |
 | Later | A long-distance edition | |
 
@@ -30,6 +30,14 @@
 - **No repeats for anyone.** Phones share what each player has seen, and `Picker` only uses questions that are new to
   everyone. When those run out, it uses the ones seen longest ago. The host sends the question itself, so phones with
   different packs can still play together.
+- **Six ways to answer.** Every one of them is a `Form`, and every answer is a `Reply`, however it was given. `Game` marks them
+  all in the same place. Multiple choice comes up twice as often as each of the others.
+- **It never listens while it's talking**, or it would hear itself. `Quizmaster` waits until it has finished, and the timer only
+  runs while it's waiting.
+- **Two listeners.** Every answer goes to two speech models, because each catches short words that the other misses. When
+  they're unsure, Quid asks "Did you say…?". With no options to choose from, it doesn't query an answer that's plainly
+  wrong, because that would be a hint.
+- **Pronunciations are worked out beforehand** by `questions/speak.py`, so names can be corrected by hand.
 - **Speech stays on the phone.** It uses sherpa-onnx with models inside the app. Android's own speech recognition can
   use Google's servers, so it isn't used. Sound is never saved.
 - **Spoken commands** only count when they're all that was said, so "Khyber Pass" isn't a pass. Options have numbers

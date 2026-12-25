@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +40,9 @@ import app.quid.core.Game
 import app.quid.core.Move
 import app.quid.core.Stage
 import app.quid.core.View
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Ink-coloured text in Quid's typeface, unless something says otherwise. */
 @Composable
@@ -72,18 +75,31 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
         else -> Scene("home")
     }
     val choices = model.choices
-    val nearby = rememberNearby {
+    val nearby = rememberAllowed(NEARBY, "Quid needs to find the other phones", "Allow “Nearby devices” in Quid’s permissions. It’s only used to connect the players’ phones to each other.", bluetooth = true) {
         if (choices.way == Way.HOST) party.host(choices.name, model.seen) else party.look(choices.name) { model.seen }
     }
 
-    if (game != null && !game.over) Clock(running = game.limitMs != null && game.shown == null && !leaving, question = game.index, onWait = { model.play(Move.Wait(it)) })
+    val begin = { Feel.begin(); model.start() }
+    val aloud = rememberAllowed(MICROPHONE, HEAR, HEARD) { begin() }
+    val listen = rememberAllowed(MICROPHONE, HEAR, HEARD) { model.choose(model.choices.copy(aloud = true)) }
+    val master = model.quizmaster?.takeIf { game != null }
+    if (master != null && game != null) Aloud(master, game, paused = leaving) { said ->
+        when (said) {
+            is Said.Play -> model.play(said.move)
+            Said.Again -> begin()
+            Said.Leave -> model.leave()
+        }
+    }
+
+    // Reading aloud doesn't use up your time, and nor does working out what you said.
+    if (game != null && !game.over) Clock(running = game.limitMs != null && game.shown == null && !leaving && master?.waiting != false, question = game.index, onWait = { model.play(Move.Wait(it)) })
     // Every phone notes what it has shown, whoever is hosting.
     LaunchedEffect(view?.id, view?.turn?.game) { view?.id?.takeIf { it.isNotEmpty() }?.let(model::saw) }
 
     when (scene.kind) {
         "home" -> {}
         "look" -> BackHandler { styling = false }
-        "settings" -> BackHandler { about = false }
+        "settings" -> BackHandler { about = false; model.quiet() }
         "score" -> BackHandler { model.leave() }
         "game", "party", "lobby", "table" -> BackHandler { leaving = true }
         else -> BackHandler { party.leave() }
@@ -97,8 +113,13 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
         },
     ) { now ->
         when (now.kind) {
-            "game" -> now.game!!.let { g -> GameScreen(g, g.asked.question.id in model.removed, model::play) { model.setRemoved(g.asked.question.id, it) } }
-            "score" -> ScoreScreen(now.game!!, onAgain = { Feel.begin(); model.start() }, onHome = model::leave)
+            "game" -> now.game!!.let { g ->
+                GameScreen(
+                    g, g.asked.question.id in model.removed, model::play, { model.setRemoved(g.asked.question.id, it) }, master?.reading,
+                    master?.let { m -> { VoiceBar(m.talk, { m.level }, m.heard, answered = g.shown != null) } },
+                )
+            }
+            "score" -> ScoreScreen(now.game!!, onAgain = begin, onHome = model::leave, voice = master?.let { m -> { VoiceBar(m.talk, { m.level }, m.heard, answered = true, over = true) } })
             "looking" -> LookingScreen(party.games, party.joining, party.problem, party::join, party::leave)
             "ended" -> EndedScreen(party.refusal, party::leave)
             "lobby" -> LobbyScreen(now.view!!, party.problem, onStart = { party.begin(model) }, party::remove, onLeave = { leaving = true })
@@ -119,12 +140,13 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, model.removedAsText())
                         context.startActivity(Intent.createChooser(send, null))
                     },
-                    onLook = { styling = true }, onBack = { about = false },
+                    onLook = { styling = true }, onBack = { about = false; model.quiet() }, onHear = model::sample,
                 )
             }
             else -> HomeScreen(
                 choices, model.ready, model.unseen, model::choose,
-                onStart = { if (choices.way == Way.SOLO) { Feel.begin(); model.start() } else nearby() }, onAbout = { about = true },
+                onStart = { if (choices.handsFree) aloud() else if (choices.way == Way.SOLO) begin() else nearby() }, onAbout = { about = true },
+                onAloud = { if (it) listen() else model.choose(choices.copy(aloud = false)) },
             )
         }
     }
@@ -145,25 +167,29 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
 
 private fun PartyModel.begin(model: QuidModel) {
     Feel.begin()
-    start(model.pool, model.choices.count, model.choices.seconds.takeIf { it > 0 }?.times(1000L))
+    start(model.pool, model.choices.count, model.choices.seconds.takeIf { it > 0 }?.times(1000L), model.choices.playable)
 }
 
-/** Asks for what the buzzers need, and only then: Android's "Nearby devices" permission, and Bluetooth to be on. */
+private val NEARBY = arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+private val MICROPHONE = arrayOf(Manifest.permission.RECORD_AUDIO)
+private const val HEAR = "Quid needs to hear you"
+private const val HEARD = "Allow the microphone in Quid’s permissions. What it hears is turned into words on this phone. It’s never saved, and never sent anywhere."
+
+/** Asks for [needed] at the moment that it's needed, and not before. With [bluetooth], that has to be switched on too. */
 @Composable
-private fun rememberNearby(onReady: () -> Unit): () -> Unit {
+private fun rememberAllowed(needed: Array<String>, why: String, how: String, bluetooth: Boolean = false, onReady: () -> Unit): () -> Unit {
     val context = LocalContext.current
-    val needed = remember { arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN) }
     var refused by remember { mutableStateOf(false) }
     val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == Activity.RESULT_OK) onReady() }
     fun go() {
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+        val adapter = if (!bluetooth) null else context.getSystemService(BluetoothManager::class.java)?.adapter
         if (adapter == null || adapter.isEnabled) onReady() else turnOn.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got -> if (got.values.all { it }) go() else refused = true }
     if (refused) AlertDialog(
         onDismissRequest = { refused = false },
-        title = { Text("Quid needs to find the other phones") },
-        text = { Text("Allow “Nearby devices” in Quid’s permissions. It’s only used to connect the players’ phones to each other.") },
+        title = { Text(why) },
+        text = { Text(how) },
         confirmButton = {
             QuietButton("Open settings") {
                 refused = false
@@ -173,6 +199,19 @@ private fun rememberNearby(onReady: () -> Unit): () -> Unit {
         dismissButton = { QuietButton("Not now") { refused = false } },
     )
     return { if (needed.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) go() else ask.launch(needed) }
+}
+
+/** Has [master] play this moment of the game out loud, for as long as it can be seen. */
+@Composable
+private fun Aloud(master: Quizmaster, game: Game, paused: Boolean, onSaid: (Said) -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    val now by rememberUpdatedState(game)
+    val said by rememberUpdatedState(onSaid)
+    LaunchedEffect(master, game.questions, game.index, game.shown != null, game.over, paused, owner) {
+        if (!paused) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            withContext(Dispatchers.Default) { master.turn(now) }?.let { said(it) }
+        }
+    }
 }
 
 /** Counts down only while the question can be seen, so a phone call doesn't cost you the answer. */

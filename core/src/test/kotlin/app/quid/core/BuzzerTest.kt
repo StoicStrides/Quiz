@@ -83,7 +83,7 @@ private class Room(seed: Int = 1, hostSeen: Seen = emptyMap()) {
         }
 
         fun buzz(reaction: Long) = after(0) { guest.buzz(view!!.turn, reaction) }
-        fun answer(right: Boolean) = guest.answer(view!!.turn, option(right))
+        fun answer(right: Boolean) = guest.answer(view!!.turn, Reply.Pick(option(right)))
     }
 
     fun option(right: Boolean): Int = hostView!!.options.indexOfFirst { (it == "right") == right }
@@ -365,10 +365,10 @@ class BuzzerTest {
                 val view = phone.view
                 when (random.nextInt(12)) {
                     0, 1, 2 -> if (view != null) phone.guest.buzz(view.turn, random.nextLong(0, 2_000))
-                    3, 4 -> if (view != null) phone.guest.answer(view.turn, random.nextInt(4))
+                    3, 4 -> if (view != null) phone.guest.answer(view.turn, Reply.Pick(random.nextInt(4)))
                     5 -> if (view != null) phone.guest.pass(view.turn)
                     6 -> room.host.buzz(room.hostView!!.turn, random.nextLong(0, 2_000))
-                    7 -> room.host.answer(room.hostView!!.turn, random.nextInt(4))
+                    7 -> room.host.answer(room.hostView!!.turn, Reply.Pick(random.nextInt(4)))
                     8 -> room.host.pass(room.hostView!!.turn)
                     9, 10 -> room.host.next()
                     else -> if (phone.guest.connected) { if (random.nextInt(4) == 0) phone.vanish() } else phone.join()
@@ -386,10 +386,11 @@ class BuzzerTest {
         val seen = mapOf("00000000ff" to 60_000L, "ffffffffff" to 1_798_000_000_000L / 60_000 * 60_000)
         val view = View(
             47, "me", "host", listOf(Seat("me", "Zoë", 3, true), Seat("host", "Hetty", 0, false)), Stage.SHOWN, Turn(2, 7, 1), 20,
-            20_000, null, 0, null, "00000000ff", Category.FOOD, Level.HARD, "What’s “quid”?", listOf("a", "b", "c", "d"), mapOf("me" to 2, "host" to null), 2, "me", mapOf("host" to 84L),
+            20_000, null, 0, null, "00000000ff", Category.FOOD, Level.HARD, "What’s “quid”?", Form.PAIRS, listOf("a", "b", "c", "d"), listOf("e", "f", "g", "h"), "yes", 1900..1960,
+            mapOf("me" to Reply.Pick(2), "host" to null, "x" to Reply.Words("a pound"), "y" to Reply.Number(1971), "z" to Reply.Places(listOf(3, 0, 1, 2))), 2, listOf(1, 0, 3, 2), "Money", "me", mapOf("host" to 84L),
         )
         val all = listOf(
-            Message.Hello(VERSION, "me", "Zoë", seen), Message.Buzz(Turn(1, 2, 3), 412), Message.Answer(Turn(1, 2, 0), 3),
+            Message.Hello(VERSION, "me", "Zoë", seen), Message.Buzz(Turn(1, 2, 3), 412), Message.Answer(Turn(1, 2, 0), Reply.Places(listOf(2, 0, 3, 1))),
             Message.Pass(Turn(9, 0, 0)), Message.Pong(5), Message.Ping(6), Message.Table(view), Message.No(Refusal.FULL),
         )
         for (message in all) assertEquals(message, Message.read(message.bytes()))

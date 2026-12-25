@@ -35,6 +35,21 @@ jobs:
           python3 questions/build.py opentriviaqa app/src/main/assets | tee questions.txt
           echo "::notice title=Questions::$(grep -oE '^questions: [0-9]+' questions.txt)"
 
+      # Half a gigabyte, so it's only fetched again when it changes. The script checks every file against its fingerprint.
+      - name: Keep the voice between builds
+        id: voice
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/libs
+            app/src/release/assets/voice
+          key: voice-${{ hashFiles('voice/fetch.sh', 'voice/first-words.txt') }}
+      - name: Fetch the voice
+        if: steps.voice.outputs.cache-hit != 'true'
+        run: |
+          sh voice/fetch.sh
+          rm -rf voice/downloads
+
       - name: Unpack signing key, if there is one
         env:
           KEYSTORE_BASE64: ${{ secrets.QUID_KEYSTORE_BASE64 }}
@@ -65,7 +80,7 @@ jobs:
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt2" dump permissions Quid.apk
-          if "$tools/aapt2" dump permissions Quid.apk | grep 'android.permission' | grep -vE 'BLUETOOTH_(ADVERTISE|CONNECT|SCAN)|VIBRATE'; then
+          if "$tools/aapt2" dump permissions Quid.apk | grep 'android.permission' | grep -vE 'BLUETOOTH_(ADVERTISE|CONNECT|SCAN)|VIBRATE|RECORD_AUDIO'; then
             echo "::error title=Privacy::The APK asks Android for a permission that isn't on the list"
             exit 1
           fi
@@ -99,3 +114,5 @@ jobs:
         with:
           name: Quid-apk
           path: Quid.apk
+          # It's nearly all speech models, which don't squash.
+          compression-level: 0

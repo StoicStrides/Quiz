@@ -27,6 +27,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import app.quid.core.Asked
 import app.quid.core.Category
+import androidx.compose.ui.test.performTextInput
+import kotlin.random.Random
+import app.quid.core.Picker
+import app.quid.core.Reply
+import app.quid.core.Form
 import app.quid.core.Game
 import app.quid.core.Level
 import app.quid.core.Move
@@ -67,12 +72,23 @@ private val done = song.go(say(1), Move.Next)
 private val seats = listOf(Seat("h", "Hetty", 2, true), Seat("a", "Ann", 3, true), Seat("b", "Bob", 0, false), Seat("c", "Catherine", 1, true))
 private val open = View(
     47, "a", "h", seats, Stage.OPEN, Turn(1, 5, 0), 10, 20_000, 14_200, 0, null, "0000000001", Category.GEOGRAPHY, Level.MEDIUM,
-    asked[1].question.text, asked[1].options,
+    asked[1].question.text, options = asked[1].options,
 )
 private val held = open.copy(stage = Stage.HELD, holder = "a", answerMs = 5_000)
-private val again = open.copy(turn = Turn(1, 5, 1), picks = mapOf("h" to 2), leftMs = 9_000)
-private val won = held.copy(stage = Stage.SHOWN, holder = null, picks = mapOf("h" to 2, "a" to 0), right = 0, winner = "a")
+private val again = open.copy(turn = Turn(1, 5, 1), picks = mapOf("h" to Reply.Pick(2)), leftMs = 9_000)
+private val won = held.copy(stage = Stage.SHOWN, holder = null, picks = mapOf("h" to Reply.Pick(2), "a" to Reply.Pick(0)), right = 0, winner = "a")
 private val film = open.copy(category = Category.SCREEN, text = asked[2].question.text, options = asked[2].options)
+
+/** One of each way of answering, from the real pack. */
+private fun example(form: Form, id: Int = 0) = Picker(Random(3)).ask(pack.filter { form in it.forms && it.text.length < 70 && !it.needsEyes }.let { it[(id * 97 + 11) % it.size] }, form)
+private fun solo(form: Form, id: Int = 0, vararg moves: Move) = Game(listOf(example(form, id), asked[0]), listOf(QuidModel.ME), 20_000).go(Move.Wait(4_000)).go(*moves)
+private fun Asked.amiss(): Reply = when (form) {
+    Form.TYPE -> Reply.Words("Bananarama")
+    Form.SLIDE -> Reply.Number(range!!.first + 2)
+    Form.ORDER, Form.PAIRS -> Reply.Places(places.toMutableList().also { val a = it[0]; it[0] = it[1]; it[1] = a })
+    else -> Reply.Pick((right + 1) % options.size)
+}
+private fun shared(form: Form, base: View) = example(form, 2).let { base.copy(category = it.question.category, text = it.question.text, options = it.options, form = form, matches = it.matches, claim = it.claim, range = it.range) }
 
 @Composable
 private fun Party(view: View) = PartyScreen(view, false, false, { _, _ -> }, { _, _ -> }, {}, {}, {})
@@ -92,9 +108,13 @@ class ScreenTest {
     private val names = listOf(
         "1-home", "2-question", "3-right", "4-wrong", "5-long", "6-song", "7-score", "8-settings", "9-join", "a-looking", "b-found",
         "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table", "k-look", "l-out", "m-lost-race", "n-flag",
-    )
+    ) + (Form.entries - Form.CHOICE).flatMap { f -> listOf("open", "right", "wrong", "buzz", "held").map { "form-${f.name.lowercase()}-$it" } } +
+        listOf("voice-home", "voice-load", "voice-read", "voice-listen", "voice-type", "voice-told", "voice-score")
 
-    private fun draw(prefix: String) {
+    @Test @Config(qualifiers = "w411dp-h1900dp-xhdpi")
+    fun `pictures of the long pages in full`() = draw("tall-", listOf("1-home", "voice-home", "8-settings"))
+
+    private fun draw(prefix: String, names: List<String> = this.names) {
         val folder = File("build/screens").apply { mkdirs() }
         var name by mutableStateOf("")
         var dark by mutableStateOf(false)
@@ -125,7 +145,26 @@ class ScreenTest {
                         "l-out" -> Party(again.copy(you = "h"))
                         "m-lost-race" -> Party(held.copy(you = "c", behind = mapOf("c" to 84L, "h" to 410L)))
                         "n-flag" -> Party(open.copy(level = Level.EASY, text = "🇫🇷 Whose flag is this?", options = listOf("France", "Italy", "Netherlands", "Luxembourg")))
+                        "voice-home" -> HomeScreen(Choices(aloud = true), true, 12_644, {}, {}, {})
+                        "voice-load" -> GameScreen(fresh, false, {}, {}) { VoiceBar(Talk.LOADING, { 0f }, null, false) }
+                        "voice-read" -> GameScreen(fresh, false, {}, {}, 1) { VoiceBar(Talk.READING, { 0.55f }, null, false) }
+                        "voice-listen" -> GameScreen(solo(Form.ORDER), false, {}, {}) { VoiceBar(Talk.LISTENING, { 0.8f }, null, false) }
+                        "voice-type" -> GameScreen(solo(Form.TYPE), false, {}, {}) { VoiceBar(Talk.LISTENING, { 0.3f }, "bob dull", false) }
+                        "voice-told" -> GameScreen(right, false, {}, {}) { VoiceBar(Talk.LISTENING, { 0.2f }, "leveret", true) }
+                        "voice-score" -> ScoreScreen(done, {}, {}) { VoiceBar(Talk.LISTENING, { 0.2f }, null, true, over = true) }
                         "j-table" -> TableScreen(open.copy(stage = Stage.OVER, you = "h"), {}, {}, {})
+                        else -> if (name.startsWith("form-")) {
+                            val (_, way, how) = name.split('-')
+                            val form = Form.valueOf(way.uppercase())
+                            val q = example(form)
+                            when (how) {
+                                "open" -> GameScreen(solo(form), false, {}, {})
+                                "right" -> GameScreen(solo(form, 0, Move.Answer(QuidModel.ME, q.best())), false, {}, {})
+                                "wrong" -> GameScreen(solo(form, 0, Move.Answer(QuidModel.ME, q.amiss())), false, {}, {})
+                                "buzz" -> Party(shared(form, open))
+                                "held" -> Party(shared(form, held))
+                            }
+                        }
                     }
                 }
             }
@@ -221,7 +260,7 @@ class ScreenTest {
         rule.onNodeWithText("Ann buzzed").assertExists()
         rule.onNodeWithText("Ann beat you by 0.08 seconds").assertExists()
         rule.onNodeWithText("If Ann is wrong, you can buzz").assertExists()
-        view = open.copy(you = "c", turn = Turn(1, 5, 1), picks = mapOf("a" to 2))
+        view = open.copy(you = "c", turn = Turn(1, 5, 1), picks = mapOf("a" to Reply.Pick(2)))
         rule.onNodeWithText("Ann said Belgrade. It’s open again.").assertExists()
         rule.onNodeWithContentDescription("Buzz").assertExists()
         view = view.copy(you = "a")
@@ -275,7 +314,7 @@ class ScreenTest {
     }
 
     @Test fun `only the player who buzzed can answer`() {
-        val answers = ArrayList<Int>()
+        val answers = ArrayList<Reply>()
         var view by mutableStateOf(held.copy(you = "c"))
         rule.setContent { Look { Shown { PartyScreen(view, false, false, { _, _ -> }, { _, n -> answers += n }, {}, {}, {}) } } }
         rule.onNodeWithText("Ann buzzed").assertExists()
@@ -285,7 +324,45 @@ class ScreenTest {
         rule.onNodeWithText("Sarajevo").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Skopje").assertIsNotEnabled()
-        assertEquals(listOf(0), answers)
+        assertEquals(listOf<Reply>(Reply.Pick(0)), answers)
+    }
+
+    @Test fun `each way of answering works by touch`() {
+        var game by mutableStateOf(fresh)
+        rule.setContent { Look { Shown { GameScreen(game, false, { game = game.after(it) }, {}) } } }
+        fun right() { rule.waitForIdle(); assertEquals("${game.asked}", QuidModel.ME, game.shown?.winner) }
+
+        game = solo(Form.TRUTH)
+        rule.onNodeWithText(game.asked.options[game.asked.right]).performClick()
+        right()
+        game = solo(Form.TYPE)
+        rule.onNodeWithText("That’s my answer").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Your answer").performTextInput(" " + game.asked.question.answer.lowercase())
+        rule.onNodeWithText("That’s my answer").performClick()
+        right()
+        game = solo(Form.ORDER)
+        for (item in game.asked.question.items) rule.onNodeWithText(item).performClick()
+        rule.onNodeWithText("That’s the order").performClick()
+        right()
+        game = solo(Form.PAIRS)
+        for ((a, b) in game.asked.question.items.zip(game.asked.question.matches)) { rule.onNodeWithText(a).performClick(); rule.onNodeWithText(b).performClick() }
+        rule.onNodeWithText("Those are the pairs").performClick()
+        right()
+    }
+
+    @Test fun `a game needs a way to answer`() {
+        var choices by mutableStateOf(Choices(forms = setOf(Form.PAIRS)))
+        rule.setContent { Look { Shown { HomeScreen(choices, true, 5, { choices = it }, {}, {}, { choices = choices.copy(aloud = it) }) } } }
+        rule.onNodeWithText("Start").assertIsEnabled()
+        rule.onNodeWithText("Hands-free").performClick()
+        rule.onNodeWithText("Pairs").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText("Start").assertIsNotEnabled()
+        rule.onNodeWithText("Type it").performClick()
+        rule.onNodeWithText("Start").assertIsEnabled()
+        rule.onNodeWithText("Type it").performClick()
+        rule.onNodeWithText("Hands-free").performScrollTo().performClick()
+        rule.onNodeWithText("Pairs").performScrollTo().performClick()
+        rule.onNodeWithText("Start").assertIsNotEnabled()
     }
 
     @Test fun `a game needs a subject`() {

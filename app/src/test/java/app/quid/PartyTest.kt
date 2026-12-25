@@ -3,9 +3,11 @@ package app.quid
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import app.quid.core.Form
 import app.quid.core.Category
 import app.quid.core.Level
 import app.quid.core.Question
+import app.quid.core.Reply
 import app.quid.core.Refusal
 import app.quid.core.Stage
 import app.quid.core.Streams
@@ -30,7 +32,7 @@ private fun ends(): Pair<Streams, Streams> = java.net.ServerSocket(0, 1, java.ne
 }
 
 /** The air between the pretend phones. */
-private class Air {
+private class Ether {
     var open: Pair<Found, (Streams) -> Unit>? = null
     var broken = false
     val links = ArrayList<Streams>()
@@ -57,8 +59,8 @@ private class Air {
 @Config(sdk = [35])
 class PartyTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
-    private val air = Air()
-    private val radios = ArrayList<Air.Phone>()
+    private val air = Ether()
+    private val radios = ArrayList<Ether.Phone>()
     private val phones = ArrayList<PartyModel>()
     private fun phone() = PartyModel(app) { air.Phone().also { radios += it } }.also { phones += it }
     private val pool = List(60) { Question("%010x".format(it), Category.entries[it % 10], null, Level.entries[it % 3], "Question $it?", "right", listOf("a", "b", "c")) }
@@ -84,7 +86,7 @@ class PartyTest {
 
     @Test fun `a whole game over encrypted connections`() {
         val (host, guests) = party(3)
-        host.start(pool, 4, 20_000)
+        host.start(pool, 4, 20_000, setOf(Form.CHOICE))
         val all = guests + host
         repeat(4) { n ->
             until("question $n") { all.all { it.view!!.stage == Stage.OPEN && it.view!!.turn.question == n } }
@@ -93,24 +95,24 @@ class PartyTest {
             quick.buzz(quick.view!!.turn, 300)
             guests[(n + 1) % 3].let { it.buzz(it.view!!.turn, 900) }
             until("the quick one has it") { all.all { it.view!!.stage == Stage.HELD && it.view!!.holder == quick.view!!.you } }
-            quick.answer(quick.view!!.turn, quick.view!!.options.indexOf("right"))
+            quick.answer(quick.view!!.turn, Reply.Pick(quick.view!!.options.indexOf("right")))
             until("it's shown") { all.all { it.view!!.stage == Stage.SHOWN } }
             host.next()
         }
         until("it's over") { all.all { it.view!!.stage == Stage.OVER } }
         assertEquals(mapOf("Hetty" to 0, "Guest 0" to 2, "Guest 1" to 1, "Guest 2" to 1), host.view!!.seats.associate { it.name to it.score })
-        host.start(pool, 4, 20_000)
+        host.start(pool, 4, 20_000, setOf(Form.CHOICE))
         until("another starts") { all.all { it.view!!.stage == Stage.OPEN && it.view!!.turn.game == 2 } }
     }
 
     @Test fun `a lost connection is found again, and the score's still there`() {
         val (host, guests) = party(2)
         val (ann, bob) = guests
-        host.start(pool, 5, null)
+        host.start(pool, 5, null, setOf(Form.CHOICE))
         until("open") { ann.view!!.stage == Stage.OPEN }
         ann.buzz(ann.view!!.turn, 100)
         until("held") { ann.view!!.stage == Stage.HELD }
-        ann.answer(ann.view!!.turn, ann.view!!.options.indexOf("right"))
+        ann.answer(ann.view!!.turn, Reply.Pick(ann.view!!.options.indexOf("right")))
         until("shown") { host.view!!.stage == Stage.SHOWN }
 
         air.broken = true

@@ -69,7 +69,7 @@ class Host(
         place.heardAt = now()
         when (message) {
             is Message.Buzz -> buzz(place.key, message.turn, message.reactionMs)
-            is Message.Answer -> answer(place.key, message.turn, message.option)
+            is Message.Answer -> answer(place.key, message.turn, message.reply)
             is Message.Pass -> pass(place.key, message.turn)
             is Message.Pong -> {
                 place.trips.addLast((now() - message.stamp).coerceAtLeast(0))
@@ -132,10 +132,10 @@ class Host(
     // --- Playing ---
 
     /** Starts a game with questions that are new to everyone here. */
-    fun start(pool: List<Question>, count: Int, limitMs: Long?): Boolean {
+    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form> = setOf(Form.CHOICE)): Boolean {
         if (!canStart) return false
         places.values.filterNot(::here).forEach { places.remove(it.key) }
-        val questions = Picker(random).pick(pool, count, places.values.map { it.seen })
+        val questions = Picker(random).pick(pool, count, places.values.map { it.seen }, forms)
         if (questions.isEmpty()) return false
         games++
         change(Game(questions, places.keys.toList(), limitMs, buzzers = true))
@@ -145,7 +145,7 @@ class Host(
 
     fun next() = play(Move.Next)
     fun buzz(turn: Turn, reactionMs: Long) = buzz(me, turn, reactionMs)
-    fun answer(turn: Turn, option: Int) = answer(me, turn, option)
+    fun answer(turn: Turn, reply: Reply) = answer(me, turn, reply)
     fun pass(turn: Turn) = pass(me, turn)
 
     /** Back to the lobby, so that others can join before the next game. */
@@ -185,8 +185,8 @@ class Host(
         play(Move.Buzz(first))
     }
 
-    private fun answer(key: String, turn: Turn, option: Int) {
-        if (turn == turn()) play(Move.Answer(key, option))
+    private fun answer(key: String, turn: Turn, reply: Reply) {
+        if (turn == turn()) play(Move.Answer(key, reply))
     }
 
     private fun pass(key: String, turn: Turn) {
@@ -272,10 +272,13 @@ class Host(
         val shown = running.shown
         return lobby.copy(
             stage = if (shown != null) Stage.SHOWN else if (running.holder != null) Stage.HELD else Stage.OPEN,
-            total = running.questions.size, limitMs = running.limitMs, leftMs = running.leftMs,
+            total = running.questions.size, limitMs = running.timeMs, leftMs = running.leftMs,
             answerMs = running.answerMs, holder = running.holder,
-            id = asked.question.id, category = asked.question.category, level = asked.question.level, text = asked.question.text, options = asked.options,
-            picks = running.picks, right = if (shown != null) asked.right else null, winner = shown?.winner, behind = behind,
+            id = asked.question.id, category = asked.question.category, level = asked.question.level, text = asked.question.text,
+            form = asked.form, options = asked.options, matches = asked.matches, claim = asked.claim, range = asked.range,
+            picks = running.picks, right = asked.right.takeIf { shown != null && it >= 0 },
+            places = if (shown != null) asked.places else emptyList(), answer = if (shown != null) asked.question.answer else "",
+            winner = shown?.winner, behind = behind,
         )
     }
 

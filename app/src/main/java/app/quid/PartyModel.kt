@@ -8,12 +8,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import app.quid.core.Form
 import app.quid.core.Guest
 import app.quid.core.Handshake
 import app.quid.core.Host
 import app.quid.core.Line
 import app.quid.core.Question
 import app.quid.core.Refusal
+import app.quid.core.Reply
 import app.quid.core.Seen
 import app.quid.core.Streams
 import app.quid.core.Turn
@@ -74,7 +76,7 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         main.postDelayed({ tick(h) }, 40)
     }
 
-    fun start(pool: List<Question>, count: Int, limitMs: Long?) = host?.start(pool, count, limitMs)
+    fun start(pool: List<Question>, count: Int, limitMs: Long?, forms: Set<Form>) = host?.start(pool, count, limitMs, forms)
     fun next() = host?.next()
     fun lobby() = host?.lobby()
     fun remove(key: String) = host?.remove(key)
@@ -167,7 +169,7 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     // --- Both ---
 
     fun buzz(turn: Turn, reactionMs: Long) { host?.buzz(turn, reactionMs) ?: guest?.buzz(turn, reactionMs) }
-    fun answer(turn: Turn, option: Int) { host?.answer(turn, option) ?: guest?.answer(turn, option) }
+    fun answer(turn: Turn, reply: Reply) { host?.answer(turn, reply) ?: guest?.answer(turn, reply) }
     fun pass(turn: Turn) { host?.pass(turn) ?: guest?.pass(turn) }
 
     fun leave() {

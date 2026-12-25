@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.quid.core.Category
+import app.quid.core.Form
 import app.quid.core.Level
 import app.quid.core.Move
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,7 @@ class ModelTest {
         start()
         val ids = game!!.questions.map { it.question.id }
         while (!game!!.over) {
-            play(Move.Answer(QuidModel.ME, game!!.asked.right))
+            play(Move.Answer(QuidModel.ME, game!!.asked.best()))
             play(Move.Next)
         }
         return ids
@@ -97,5 +98,33 @@ class ModelTest {
     @Test fun `Quid can't go online`() {
         assertEquals(PackageManager.PERMISSION_DENIED, app.checkSelfPermission(android.Manifest.permission.INTERNET))
         assertNotNull(app.packageManager)
+    }
+
+    @Test fun `every way of answering comes up, and only the ones that were chosen`() {
+        val quid = open()
+        quid.choose(quid.choices.copy(count = 30))
+        quid.start()
+        assertEquals(Form.entries.toSet(), quid.game!!.questions.map { it.form }.toSet())
+        quid.leave()
+        quid.choose(quid.choices.copy(forms = setOf(Form.TYPE, Form.ORDER)))
+        assertEquals(setOf(Form.TYPE, Form.ORDER), open().choices.forms)
+        quid.start()
+        assertEquals(setOf(Form.TYPE, Form.ORDER), quid.game!!.questions.map { it.form }.toSet())
+    }
+
+    @Test fun `playing by voice leaves out whatever has to be seen`() {
+        val quid = open()
+        val all = quid.pool.size
+        quid.choose(quid.choices.copy(count = 30, aloud = true, speaker = Speaker.GEORGE, pace = Pace.QUICK))
+        assertTrue(quid.pool.size < all && quid.pool.none { it.needsEyes || Form.PAIRS in it.forms })
+        quid.start()
+        assertNotNull(quid.quizmaster)
+        assertEquals(Speaker.GEORGE, quid.quizmaster!!.speaker)
+        quid.leave()
+        assertNull(quid.quizmaster)
+        assertEquals(Pace.QUICK, open().choices.pace)
+        // It's only for a game on your own.
+        quid.choose(quid.choices.copy(way = Way.HOST))
+        assertEquals(all, quid.pool.size)
     }
 }

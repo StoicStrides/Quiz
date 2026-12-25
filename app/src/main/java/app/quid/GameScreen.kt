@@ -35,14 +35,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.quid.core.Asked
+import app.quid.core.Form
 import app.quid.core.Game
 import app.quid.core.Move
+import app.quid.core.Reply
 import app.quid.core.Result
 import kotlinx.coroutines.delay
 
 /** A game for one, by touch. */
 @Composable
-fun GameScreen(game: Game, removed: Boolean, onMove: (Move) -> Unit, onRemove: (Boolean) -> Unit) {
+fun GameScreen(game: Game, removed: Boolean, onMove: (Move) -> Unit, onRemove: (Boolean) -> Unit, reading: Int? = null, voice: (@Composable () -> Unit)? = null) {
     val asked = game.asked
     val shown = game.shown
     val board = Board(
@@ -51,14 +54,18 @@ fun GameScreen(game: Game, removed: Boolean, onMove: (Move) -> Unit, onRemove: (
             when {
                 shown == null -> Mark.OPEN
                 i == asked.right -> Mark.RIGHT
-                i == shown.picks[QuidModel.ME] -> Mark.WRONG
+                Reply.Pick(i) == shown.picks[QuidModel.ME] -> Mark.WRONG
                 else -> Mark.REST
             }
         },
-        place = "${game.index + 1} of ${game.questions.size}", limitMs = game.limitMs, leftMs = game.leftMs,
+        place = "${game.index + 1} of ${game.questions.size}", limitMs = game.timeMs, leftMs = game.leftMs,
         headline = shown?.let(::verdict), mine = shown?.let { it.winner != null },
+        form = asked.form, matches = asked.matches, claim = asked.claim, range = asked.range, given = shown?.picks?.get(QuidModel.ME),
+        places = if (shown != null) asked.places else emptyList(), answer = if (shown != null) asked.question.answer else null, number = asked.question.answer.all { it.isDigit() },
+        reading = reading, aloud = voice != null,
     )
-    BoardScreen(board, { onMove(Move.Answer(QuidModel.ME, it)) }) {
+    BoardScreen(board, { Feel.tap(); onMove(Move.Answer(QuidModel.ME, it)) }) {
+        voice?.invoke()
         // As tall as it is with Next in it, so that the answers never move under your finger.
         Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 66.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             if (shown == null) {
@@ -75,8 +82,15 @@ fun GameScreen(game: Game, removed: Boolean, onMove: (Move) -> Unit, onRemove: (
 fun RemoveButton(removed: Boolean, onRemove: (Boolean) -> Unit) =
     QuietButton(if (removed) "Removed. Undo" else "Bad question?") { onRemove(!removed) }
 
+/** The right answer in words. */
+fun solution(asked: Asked): String = when (asked.form) {
+    Form.ORDER -> asked.question.items.joinToString(", ")
+    Form.PAIRS -> asked.question.items.zip(asked.question.matches).joinToString("\n") { (a, b) -> "$a: $b" }
+    else -> asked.question.answer
+}
+
 private fun verdict(result: Result) = when {
-    result.winner != null -> "That’s right"
+    result.winner != null -> (result.picks[QuidModel.ME] as? Reply.Number)?.takeIf { it.value != result.asked.question.answer.toInt() }?.let { "Near enough" } ?: "That’s right"
     result.ranOut -> "Out of time"
     result.picks[QuidModel.ME] == null -> "Passed"
     else -> "Not this time"
@@ -106,7 +120,7 @@ private fun Pile(count: Int, most: Int) {
 }
 
 @Composable
-fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
+fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit, voice: (@Composable () -> Unit)? = null) {
     val tone = LocalTone.current
     val score = game.score(QuidModel.ME)
     // The questions go by one at a time, and the score climbs with them.
@@ -132,6 +146,7 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
     CoinShower(coins) {
         PaperPage(
             bottom = {
+                voice?.invoke()
                 BigButton("Play again", onClick = onAgain)
                 QuietButton("Change the game", Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp), onHome)
             },
@@ -171,7 +186,7 @@ fun ScoreScreen(game: Game, onAgain: () -> Unit, onHome: () -> Unit) {
                         }
                         Column(Modifier.weight(1f)) {
                             Text(result.asked.question.text, color = tone.soft)
-                            Text(result.asked.question.answer, fontSize = 19.sp, fontWeight = FontWeight.W700)
+                            Text(solution(result.asked), fontSize = 19.sp, fontWeight = FontWeight.W700)
                         }
                     }
                 }

@@ -2,6 +2,7 @@ package app.quid
 
 import android.content.Context
 import app.quid.core.Category
+import app.quid.core.Form
 import app.quid.core.Level
 import app.quid.core.Question
 import java.io.File
@@ -16,7 +17,13 @@ data class Choices(
     val seconds: Int = 20,
     val categories: Set<Category> = Category.entries.toSet(),
     val levels: Set<Level> = Level.entries.toSet(),
+    /** The ways of answering that can come up. */
+    val forms: Set<Form> = Form.entries.toSet(),
     val way: Way = Way.SOLO,
+    /** Whether Quid reads a game for one out loud, and listens for the answers. */
+    val aloud: Boolean = false,
+    val speaker: Speaker = Speaker.EMMA,
+    val pace: Pace = Pace.NORMAL,
     /** What the other players see. */
     val name: String = "",
     /** 0 is off, 1 is light and 2 is full. */
@@ -25,7 +32,12 @@ data class Choices(
     /** What this phone's buzzer sounds like. */
     val horn: Horn = Horn.BUZZ,
     val style: Style = Style(),
-)
+) {
+    val handsFree: Boolean get() = aloud && way == Way.SOLO
+
+    /** Matching pairs out loud would be a memory test, so that one needs a screen. */
+    val playable: Set<Form> get() = if (handsFree) forms - Form.PAIRS else forms
+}
 
 /** Everything that Quid keeps. It's all in the app's own private folder on this phone. */
 class Store(private val context: Context) {
@@ -41,6 +53,10 @@ class Store(private val context: Context) {
                 seconds = prefs.getInt("seconds", 20),
                 categories = Category.entries.filter { codes == null || it.code in codes }.toSet(),
                 levels = prefs.getStringSet("levels", null).let { chosen -> Level.entries.filter { chosen == null || it.name in chosen }.toSet() },
+                forms = prefs.getStringSet("forms", null).let { chosen -> Form.entries.filter { chosen == null || it.name in chosen }.toSet() },
+                aloud = prefs.getBoolean("aloud", false),
+                speaker = pick("speaker", Speaker.EMMA),
+                pace = pick("pace", Pace.NORMAL),
                 way = Way.entries.getOrElse(prefs.getInt("way", 0)) { Way.SOLO },
                 name = prefs.getString("name", null).orEmpty(),
                 vibration = prefs.getInt("vibration", 2),
@@ -59,6 +75,10 @@ class Store(private val context: Context) {
             .putInt("seconds", value.seconds)
             .putStringSet("categories", value.categories.map { it.code }.toSet())
             .putStringSet("levels", value.levels.map { it.name }.toSet())
+            .putStringSet("forms", value.forms.map { it.name }.toSet())
+            .putBoolean("aloud", value.aloud)
+            .putString("speaker", value.speaker.name)
+            .putString("pace", value.pace.name)
             .putInt("way", value.way.ordinal)
             .putString("name", value.name)
             .putInt("vibration", value.vibration)
@@ -73,7 +93,12 @@ class Store(private val context: Context) {
         enumValues<T>().firstOrNull { it.name == prefs.getString(key, null) } ?: usual
 
     fun questions(): List<Question> =
-        context.assets.open("questions.tsv").bufferedReader().useLines { Question.read(it) }
+        context.assets.open("questions.tsv").bufferedReader().useLines { Question.read(it) } + context.assets.open("sets.tsv").bufferedReader().useLines { Question.readSets(it) }
+
+    /** How to say every text in the pack, worked out beforehand by questions/speak.py. */
+    fun sounds(): Map<String, String> = context.assets.open("spoken.tsv").bufferedReader().useLines { lines ->
+        lines.associate { it.substringBefore('\t') to it.substringAfter('\t') }
+    }
 
     /** When each question was last seen. A line is added each time, so nothing is lost if the phone dies. */
     fun seen(): Map<String, Long> = lines(seenFile).mapNotNull { line ->

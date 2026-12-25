@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import app.quid.core.Game
 import app.quid.core.Host
 import app.quid.core.Refusal
+import app.quid.core.Reply
 import app.quid.core.Seat
 import app.quid.core.Stage
 import app.quid.core.Turn
@@ -204,7 +205,7 @@ private fun counted(view: View): Pair<Long?, Long> {
 @Composable
 fun PartyScreen(
     view: View, lost: Boolean, removed: Boolean,
-    onBuzz: (Turn, Long) -> Unit, onAnswer: (Turn, Int) -> Unit, onPass: (Turn) -> Unit, onNext: () -> Unit, onRemove: (Boolean) -> Unit,
+    onBuzz: (Turn, Long) -> Unit, onAnswer: (Turn, Reply) -> Unit, onPass: (Turn) -> Unit, onNext: () -> Unit, onRemove: (Boolean) -> Unit,
 ) {
     val (left, answerLeft) = counted(view)
     val mine = view.holder == view.you
@@ -222,7 +223,7 @@ fun PartyScreen(
             when {
                 i == view.right -> Mark.RIGHT
                 // Somebody has already tried it, so everyone can see that it's wrong.
-                i in view.picks.values -> Mark.WRONG
+                Reply.Pick(i) in view.picks.values -> Mark.WRONG
                 view.stage == Stage.SHOWN -> Mark.REST
                 else -> Mark.OPEN
             }
@@ -246,6 +247,8 @@ fun PartyScreen(
         hurry = view.stage == Stage.HELD && mine,
         // The buzz of failure is only for the one who got it wrong.
         mine = if (view.stage == Stage.SHOWN && view.winner == view.you) true else if (view.picks[view.you] != null && view.winner != view.you) false else null,
+        form = view.form, matches = view.matches, claim = view.claim, range = view.range,
+        given = view.picks[view.you] ?: view.picks[view.winner], places = view.places, answer = view.answer.takeIf { view.stage == Stage.SHOWN },
     )
     BoardScreen(board, { answered = view.turn; Feel.tap(); onAnswer(view.turn, it) }, strip = { Players(view) }) {
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 206.dp), Alignment.Center) {
@@ -257,7 +260,7 @@ fun PartyScreen(
                 }
                 view.stage == Stage.HELD -> Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                     Text(if (mine) "Choose your answer" else if (view.you in view.picks) "Can $held get it?" else "If $held is wrong, you can buzz", Modifier.fillMaxWidth().arrive(view.turn to view.holder), textAlign = TextAlign.Center, fontSize = 22.sp, fontWeight = FontWeight.W700)
-                    TimeLeft(answerLeft, Game.ANSWER_MS, LocalTone.current.accent(seatColor(view.seats.indexOfFirst { it.key == view.holder }), full = true), view.turn)
+                    TimeLeft(answerLeft, view.form.holdMs, LocalTone.current.accent(seatColor(view.seats.indexOfFirst { it.key == view.holder }), full = true), view.turn)
                 }
                 lost -> {}
                 view.you in view.picks -> {
@@ -291,7 +294,13 @@ private fun note(view: View, mine: Boolean): String? {
         }
         // The last wrong answer, once the question is open again.
         Stage.OPEN -> view.picks.entries.lastOrNull { it.value != null }?.takeIf { view.turn.go > 0 }?.let { (who, option) ->
-            "${if (who == view.you) "You" else view.name(who)} said ${view.options[option!!]}. It’s open again."
+            val what = when (option) {
+                is Reply.Pick -> " said ${view.options[option.option]}"
+                is Reply.Words -> " said ${option.text}"
+                is Reply.Number -> " said ${option.value}"
+                else -> " didn’t get it"
+            }
+            "${if (who == view.you) "You" else view.name(who)}$what. It’s open again."
         } ?: if (view.turn.go > 0) "No answer in time. It’s open again." else null
         else -> null
     }

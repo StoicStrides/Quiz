@@ -1,0 +1,210 @@
+package app.quid
+
+import app.quid.core.Asked
+import app.quid.core.Ear
+import app.quid.core.Form
+import app.quid.core.Game
+import app.quid.core.Heard
+import app.quid.core.Move
+import app.quid.core.Picker
+import app.quid.core.Question
+import app.quid.core.Reply
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.random.Random
+
+private val assets = File("src/main/assets")
+internal val pack by lazy {
+    Question.read(File(assets, "questions.tsv").readLines().asSequence()) + Question.readSets(File(assets, "sets.tsv").readLines().asSequence())
+}
+internal val spoken by lazy { File(assets, "spoken.tsv").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') } }
+
+/** Runs whole games by voice, with somebody pretend to talk to. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class QuizmasterTest {
+    /** Every sound is one block long and stands for a text, so that the test can read what was "said". */
+    private class Room(private val scope: TestScope) : Speech, Air {
+        val script = ArrayList<String>()
+        /** What the player says each time that it listens. Null is saying nothing. */
+        val player = ArrayDeque<String?>()
+        var talking = false
+        var listening = false
+        var closed = 0
+        var loads = 0
+        private val texts = ArrayList<String>()
+
+        override fun prepare() { loads++ }
+        override fun say(sounds: String, speaker: Speaker, pace: Pace): FloatArray { texts += sounds; return floatArrayOf((texts.size - 1).toFloat()) }
+        override fun write(sound: FloatArray, expect: List<String>) = texts[sound[0].toInt()].let { listOf(it, it) }
+        override fun ears() = object : Ears {
+            override var speaking = false
+            override fun take(block: FloatArray): FloatArray? = block.takeIf { it[0] >= 0 }
+        }
+        override fun close() { closed++ }
+
+        override suspend fun play(sound: FloatArray) {
+            assertFalse("talked while it was listening", listening)
+            talking = true
+            script += texts[sound[0].toInt()]
+            try { delay(1_000) } finally { talking = false }
+        }
+
+        override suspend fun listen(onBlock: (FloatArray) -> Boolean) {
+            assertFalse("listened to itself", talking)
+            listening = true
+            try {
+                delay(800)
+                val words = player.removeFirstOrNull()
+                if (words == null) { delay(60_000); return }
+                texts += words
+                onBlock(floatArrayOf((texts.size - 1).toFloat()))
+            } finally {
+                listening = false
+            }
+        }
+    }
+
+    private fun questions(vararg forms: Form, count: Int = 4) = Picker(Random(5)).pick(pack.filterNot { it.needsEyes }, count, emptyList(), forms.toSet())
+    private fun game(vararg forms: Form, count: Int = 4) = Game(questions(*forms, count = count), listOf(QuidModel.ME), null)
+    private fun TestScope.master(room: Room) = StandardTestDispatcher(testScheduler).let { Quizmaster(room, room, { it }, it, it) }
+
+    /** What somebody who always knows would say. */
+    private fun Asked.words(): String = when (form) {
+        Form.TRUTH -> options[right].lowercase()
+        Form.ORDER -> places.joinToString(" ") { listOf("one", "two", "three", "four")[it] }
+        else -> question.answer
+    }
+
+    @Test fun `a whole game can be played without touching the phone`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        var game = game(Form.CHOICE, Form.TRUTH, Form.TYPE, Form.SLIDE, Form.ORDER, count = 20)
+        while (!game.over) {
+            if (game.shown == null) room.player += game.asked.words() else room.player += "next"
+            game = game.after((master.turn(game) as Said.Play).move)
+        }
+        assertEquals(20, game.score(QuidModel.ME))
+        room.player += "again"
+        assertEquals(Said.Again, master.turn(game))
+        assertTrue(room.script.any { "every one of them" in it })
+        assertEquals("loads once", 1, room.loads)
+    }
+
+    @Test fun `passing, repeating, the score and stopping all work`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        val game = game(Form.CHOICE)
+        room.player += listOf("say that again", "whats my score", "i dont know")
+        assertEquals(Said.Play(Move.Pass(QuidModel.ME)), master.turn(game))
+        assertEquals(2, room.script.count { game.asked.question.text in it })
+        assertTrue(room.script.any { it.startsWith("Your score is 0") })
+        room.player += listOf("stop", "no", "stop", "yes")
+        assertEquals(Said.Leave, master.turn(game))
+        assertEquals(2, room.script.count { it == "Stop the game?" })
+    }
+
+    @Test fun `it moves on by itself after the answer`() = runTest {
+        val room = Room(this)
+        val passed = game(Form.CHOICE).after(Move.Pass(QuidModel.ME))
+        room.player += null
+        assertEquals(Said.Play(Move.Next), master(room).turn(passed))
+        assertEquals("It was ${passed.asked.question.answer}.", room.script.single())
+    }
+
+    @Test fun `when it isn't sure, it asks`() = runTest {
+        val room = Room(this)
+        val asked = Picker(Random(1)).ask(pack.first { it.answer == "Bob Dylan" && it.wrong.none { w -> "Bob" in w } }, Form.CHOICE)
+        val game = Game(listOf(asked), listOf(QuidModel.ME), null)
+        val mumble = listOf("bob dull", "bod ill in", "bobbed ill", "bo dill on", "bobbin", "bab dell an", "dilland", "bob", "dull").first { Ear.understand(listOf(it, it), asked) is Heard.Perhaps }
+        room.player += listOf(mumble, "yes")
+        assertEquals(Said.Play(Move.Answer(QuidModel.ME, asked.right)), master(room).turn(game))
+        assertTrue("${room.script}", room.script.any { it == "Did you say Bob Dylan." || it == "Did you say Bob Dylan" })
+    }
+
+    @Test fun `a touch interrupts it, and it carries on from there`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        val game = game(Form.CHOICE)
+        val reading = launch { master.turn(game) }
+        advanceTimeBy(2_500)
+        assertTrue(room.talking)
+        reading.cancelAndJoin()
+        assertFalse(room.talking)
+        assertNull(master.reading)
+        assertFalse(master.waiting)
+        room.script.clear()
+        val answered = game.after(Move.Answer(QuidModel.ME, game.asked.right))
+        assertEquals(Said.Play(Move.Next), master.turn(answered))
+        assertEquals(1, room.script.size)
+    }
+
+    @Test fun `the clock only runs while it's waiting for an answer`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        val game = game(Form.CHOICE)
+        val turn = launch { master.turn(game) }
+        var before = 0
+        while (!room.listening) { assertFalse(master.waiting); advanceTimeBy(100); before++ }
+        assertTrue(before >= 50)
+        assertTrue(master.waiting)
+        turn.cancelAndJoin()
+    }
+
+    @Test fun `closing lets go of everything`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        room.player += "pass"
+        master.turn(game(Form.CHOICE))
+        master.close()
+        advanceTimeBy(100_000)
+        assertEquals(1, room.closed)
+        assertEquals(Talk.LOADING, master.talk)
+    }
+
+    @Test fun `it isn't put away if it's wanted again straight after`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        room.player += "pass"
+        master.begin()
+        master.turn(game(Form.CHOICE))
+        master.close()
+        master.begin()
+        advanceTimeBy(100_000)
+        assertEquals(0, room.closed)
+    }
+
+    @Test fun `it knows how to say everything`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        val missing = Quizmaster.ASIDES.filter { it !in spoken }.toMutableSet()
+        for (q in pack) if (!q.needsEyes) for (form in q.forms - Form.PAIRS) {
+            // Every option, and every claim that could be made.
+            val asked = Picker().ask(q, form)
+            missing += (master.everything(asked) + q.wrong).filter { it !in spoken }
+        }
+        assertEquals("${missing.size} can't be said, such as ${missing.take(5)}", 0, missing.size)
+        // Longer than this and the voice cuts it off.
+        assertTrue(spoken.values.maxOf { it.codePointCount(0, it.length) } < 400)
+    }
+}
+
+/** The right answer, however it has to be given. */
+internal fun Asked.best(): Reply = when (form) {
+    Form.TYPE -> Reply.Words(question.answer)
+    Form.SLIDE -> Reply.Number(question.answer.toInt())
+    Form.ORDER, Form.PAIRS -> Reply.Places(places)
+    else -> Reply.Pick(right)
+}

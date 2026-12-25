@@ -12,11 +12,12 @@ import app.quid.core.Picker
 import app.quid.core.Question
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Holds the game that's being played and everything the screens show. */
-class QuidModel(app: Application, private val disk: CoroutineDispatcher) : AndroidViewModel(app) {
+class QuidModel(app: Application, private val disk: CoroutineDispatcher, private val speech: Speech = Sherpa(app.assets), private val air: Air = PhoneAir(app)) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, Dispatchers.IO.limitedParallelism(1))
 
     private val store = Store(app)
@@ -30,6 +31,14 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
         private set
     var game by mutableStateOf<Game?>(null)
         private set
+    /** Whoever is running this game out loud, if anyone is. */
+    var quizmaster by mutableStateOf<Quizmaster?>(null)
+        private set
+    private var sampling: Job? = null
+    private val voice by lazy {
+        val sounds by lazy(store::sounds)
+        Quizmaster(speech, air, { sounds[it] })
+    }
 
     init {
         Feel.start(app)
@@ -48,7 +57,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     val total: Int get() = all?.size ?: 0
 
     val pool: List<Question>
-        get() = all.orEmpty().filter { it.category in choices.categories && it.level in choices.levels && it.id !in removed }
+        get() = all.orEmpty().filter { it.category in choices.categories && it.level in choices.levels && it.id !in removed && it.forms.any { form -> form in choices.playable } && !(choices.handsFree && it.needsEyes) }
 
     /** How many questions are left that this phone hasn't shown yet. */
     val unseen: Int get() = pool.count { it.id !in seen }
@@ -67,8 +76,9 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     }
 
     fun start() {
-        val questions = Picker().pick(pool, choices.count, listOf(seen))
+        val questions = Picker().pick(pool, choices.count, listOf(seen), choices.playable)
         if (questions.isEmpty()) return
+        if (choices.handsFree) speak { begin() } else quiet()
         game = Game(questions, listOf(ME), choices.seconds.takeIf { it > 0 }?.times(1000L))
         remember()
     }
@@ -83,7 +93,31 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
 
     fun leave() {
         game = null
+        quiet()
     }
+
+    /** Gets hold of the voice, with whichever speaker has been chosen. */
+    private fun speak(then: Quizmaster.() -> Unit) {
+        voice.speaker = choices.speaker
+        voice.pace = choices.pace
+        quizmaster = voice
+        voice.then()
+    }
+
+    /** Says hello in the voice that's been chosen. */
+    fun sample() = speak {
+        sampling?.cancel()
+        sampling = viewModelScope.launch { withContext(Dispatchers.Default) { sample() } }
+    }
+
+    /** Puts the voice away, which frees about a gigabyte of memory. */
+    fun quiet() {
+        sampling?.cancel()
+        quizmaster?.close()
+        quizmaster = null
+    }
+
+    override fun onCleared() = quiet()
 
     /** Notes the question as soon as it's on the screen, so it won't come back even if the game is stopped. */
     private fun remember() = saw(game!!.asked.question.id)
@@ -112,7 +146,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
 
     /** The removed questions as text, for passing on to whoever looks after the pack. */
     fun removedAsText(): String = all.orEmpty().filter { it.id in removed }
-        .joinToString("\n") { "${it.id}  ${it.text}  ${it.answer}" }
+        .joinToString("\n") { "${it.id}  ${it.text}  ${it.answer.ifEmpty { it.items.joinToString(", ") }}" }
 
     companion object {
         const val ME = "me"

@@ -1,6 +1,7 @@
 package app.quid.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -60,7 +61,7 @@ class CoreTest {
         assertSame(open, open.after(Move.Answer("me", 1)))
         val won = open.after(Move.Answer("you", 1))
         assertEquals("you", won.shown!!.winner)
-        assertEquals(mapOf("me" to 0, "you" to 1), won.shown!!.picks)
+        assertEquals(mapOf("me" to Reply.Pick(0), "you" to Reply.Pick(1)), won.shown!!.picks)
         assertNotNull(open.after(Move.Pass("you")).shown)
     }
 
@@ -128,5 +129,15 @@ class CoreTest {
         assertEquals(all.size, all.map { it.id }.toSet().size)
         for (q in all) assertEquals(q.text, 4, (q.wrong + q.answer).toSet().size)
         for (c in Category.entries) for (l in Level.entries) assertTrue("${c.title} ${l.title}", all.count { it.category == c && it.level == l } >= 80)
+    }
+
+    @Test fun `a slider never starts on the answer`() {
+        for (year in listOf(1066, 1492, 1776, 1845, 1901, 1950, 1990, 1996, 2003, 2015, 2024)) repeat(300) { n ->
+            val q = Question("y", Category.HISTORY, null, Level.EASY, "When?", "$year", listOf("1", "2", "3"), setOf(Form.SLIDE))
+            val asked = Picker(Random(n)).ask(q, Form.SLIDE)
+            val range = asked.range!!
+            assertTrue("$year in $range", year in range && range.last <= Picker.LATEST)
+            assertFalse("$year in $range", asked.isRight(Reply.Number((range.first + range.last) / 2)))
+        }
     }
 }

@@ -7,7 +7,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 /** Goes up whenever phones with the old number couldn't follow the new one. */
-const val VERSION = 3
+const val VERSION = 4
 
 /** Points at one opening of one question, so that a buzz that arrives late can't count for the next one. */
 data class Turn(val game: Int, val question: Int, val go: Int)
@@ -36,9 +36,16 @@ data class View(
     val category: Category = Category.GENERAL,
     val level: Level = Level.EASY,
     val text: String = "",
+    val form: Form = Form.CHOICE,
     val options: List<String> = emptyList(),
-    val picks: Map<String, Int?> = emptyMap(),
+    val matches: List<String> = emptyList(),
+    val claim: String? = null,
+    val range: IntRange? = null,
+    val picks: Map<String, Reply?> = emptyMap(),
+    /** These say what was right, once it's over. */
     val right: Int? = null,
+    val places: List<Int> = emptyList(),
+    val answer: String = "",
     val winner: String? = null,
     /** Who else buzzed for the question that [holder] is answering, and how many milliseconds later. */
     val behind: Map<String, Long> = emptyMap(),
@@ -52,7 +59,7 @@ sealed interface Message {
     // From a guest.
     data class Hello(val version: Int, val id: String, val name: String, val seen: Seen) : Message
     data class Buzz(val turn: Turn, val reactionMs: Long) : Message
-    data class Answer(val turn: Turn, val option: Int) : Message
+    data class Answer(val turn: Turn, val reply: Reply) : Message
     data class Pass(val turn: Turn) : Message
     data class Pong(val stamp: Long) : Message
 
@@ -91,7 +98,7 @@ private fun DataOutputStream.put(m: Message) {
             }
         }
         is Message.Buzz -> { writeByte(2); put(m.turn); writeLong(m.reactionMs) }
-        is Message.Answer -> { writeByte(3); put(m.turn); writeByte(m.option) }
+        is Message.Answer -> { writeByte(3); put(m.turn); put(m.reply) }
         is Message.Pass -> { writeByte(4); put(m.turn) }
         is Message.Pong -> { writeByte(5); writeLong(m.stamp) }
         is Message.Table -> { writeByte(6); put(m.view) }
@@ -118,7 +125,7 @@ private fun DataInputStream.message(): Message = when (val type = readByte().toI
         }
     }
     2 -> Message.Buzz(turn(), readLong())
-    3 -> Message.Answer(turn(), readByte().toInt())
+    3 -> Message.Answer(turn(), reply() ?: throw IOException("no answer"))
     4 -> Message.Pass(turn())
     5 -> Message.Pong(readLong())
     6 -> Message.Table(view())
@@ -137,13 +144,35 @@ private fun DataOutputStream.put(v: View) {
     writeByte(v.stage.ordinal); put(v.turn); writeShort(v.total)
     writeLong(v.limitMs ?: -1); writeLong(v.leftMs ?: -1); writeLong(v.answerMs)
     writeUTF(v.holder.orEmpty()); writeUTF(v.id); writeByte(v.category.ordinal); writeByte(v.level.ordinal); writeUTF(v.text)
-    writeByte(v.options.size)
-    v.options.forEach(::writeUTF)
+    writeByte(v.form.ordinal); put(v.options); put(v.matches); writeUTF(v.claim.orEmpty())
+    writeInt(v.range?.first ?: 0); writeInt(v.range?.last ?: -1)
     writeByte(v.picks.size)
-    for ((player, option) in v.picks) { writeUTF(player); writeByte(option ?: -1) }
-    writeByte(v.right ?: -1); writeUTF(v.winner.orEmpty())
+    for ((player, reply) in v.picks) { writeUTF(player); put(reply) }
+    writeByte(v.right ?: -1); putPlaces(v.places); writeUTF(v.answer); writeUTF(v.winner.orEmpty())
     writeByte(v.behind.size)
     for ((player, ms) in v.behind) { writeUTF(player); writeInt(ms.coerceIn(0, 600_000).toInt()) }
+}
+
+private fun DataOutputStream.put(those: List<String>) { writeByte(those.size); those.forEach(::writeUTF) }
+private fun DataOutputStream.putPlaces(those: List<Int>) { writeByte(those.size); those.forEach(::writeByte) }
+private fun DataInputStream.texts() = List(readUnsignedByte()) { readUTF() }
+private fun DataInputStream.places() = List(readUnsignedByte()) { readByte().toInt() }
+
+private fun DataOutputStream.put(reply: Reply?) = when (reply) {
+    null -> writeByte(0)
+    is Reply.Pick -> { writeByte(1); writeByte(reply.option) }
+    is Reply.Words -> { writeByte(2); writeUTF(reply.text.take(80)) }
+    is Reply.Number -> { writeByte(3); writeInt(reply.value) }
+    is Reply.Places -> { writeByte(4); putPlaces(reply.places) }
+}
+
+private fun DataInputStream.reply(): Reply? = when (val type = readByte().toInt()) {
+    0 -> null
+    1 -> Reply.Pick(readByte().toInt())
+    2 -> Reply.Words(readUTF())
+    3 -> Reply.Number(readInt())
+    4 -> Reply.Places(places())
+    else -> throw IOException("unknown answer $type")
 }
 
 private fun DataInputStream.view(): View {
@@ -157,9 +186,10 @@ private fun DataInputStream.view(): View {
         limitMs = time(), leftMs = time(), answerMs = readLong(),
         holder = key(), id = readUTF(), category = Category.entries[readByte().toInt()],
         level = Level.entries[readByte().toInt()], text = readUTF(),
-        options = List(readUnsignedByte()) { readUTF() },
-        picks = List(readUnsignedByte()) { readUTF() to option() }.toMap(),
-        right = option(), winner = key(),
+        form = Form.entries[readByte().toInt()], options = texts(), matches = texts(), claim = key(),
+        range = (readInt()..readInt()).takeIf { !it.isEmpty() },
+        picks = List(readUnsignedByte()) { readUTF() to reply() }.toMap(),
+        right = option(), places = places(), answer = readUTF(), winner = key(),
         behind = List(readUnsignedByte()) { readUTF() to readInt().toLong() }.toMap(),
     )
 }

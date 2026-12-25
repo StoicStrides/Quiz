@@ -32,7 +32,7 @@ class Guest(
     fun lost(from: Wire): Boolean = (from === wire).also { if (it) wire = null }
 
     fun buzz(turn: Turn, reactionMs: Long) = send(Message.Buzz(turn, reactionMs))
-    fun answer(turn: Turn, option: Int) = send(Message.Answer(turn, option))
+    fun answer(turn: Turn, reply: Reply) = send(Message.Answer(turn, reply))
     fun pass(turn: Turn) = send(Message.Pass(turn))
 
     fun leave() {

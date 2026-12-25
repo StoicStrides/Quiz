@@ -61,9 +61,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.quid.core.Category
+import app.quid.core.Form
 import app.quid.core.Host
 import app.quid.core.Level
 import java.util.Locale
@@ -73,7 +75,7 @@ import kotlinx.coroutines.delay
 fun Int.grouped(): String = String.format(Locale.UK, "%,d", this)
 
 @Composable
-fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices) -> Unit, onStart: () -> Unit, onAbout: () -> Unit) {
+fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices) -> Unit, onStart: () -> Unit, onAbout: () -> Unit, onAloud: (Boolean) -> Unit = {}) {
     val tone = LocalTone.current
     PaperPage(
         bottom = { QuietButton("Settings", Modifier.align(Alignment.CenterHorizontally), onAbout) },
@@ -86,7 +88,7 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                     choices.way == Way.HOST -> "Host a game"
                     else -> "Find a game"
                 },
-                enabled = ready && named && (choices.way == Way.JOIN || choices.categories.isNotEmpty() && choices.levels.isNotEmpty()), onClick = onStart,
+                enabled = ready && named && (choices.way == Way.JOIN || choices.categories.isNotEmpty() && choices.levels.isNotEmpty() && choices.playable.isNotEmpty()), onClick = onStart,
             )
         },
     ) {
@@ -99,12 +101,15 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                 choices.way == Way.JOIN -> "Join a game on a phone nearby"
                 choices.categories.isEmpty() -> "Choose at least one subject"
                 choices.levels.isEmpty() -> "Choose at least one level"
+                choices.forms.isEmpty() -> "Choose at least one way to answer"
+                choices.playable.isEmpty() -> "Pairs can’t be played hands-free. Choose another way to answer."
                 unseen == 0 -> "You’ve seen all of these. The oldest will come round again."
                 else -> "${rolling.grouped()} questions you haven’t seen"
             },
             color = tone.soft,
         )
         Box(Modifier.padding(top = 16.dp)) { Ways(choices.way) { onChoose(choices.copy(way = it)) } }
+        if (choices.way == Way.SOLO) Box(Modifier.padding(top = 10.dp)) { HandsFree(choices.aloud, onAloud) }
         if (choices.way != Way.SOLO) {
             Heading("Your name")
             NameField(choices.name) { onChoose(choices.copy(name = it)) }
@@ -146,6 +151,17 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                 }
             }
         }
+        Heading("Ways to answer")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (some in Form.entries.chunked(if (stacked) 2 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (form in some) {
+                    val on = form in choices.forms
+                    val can = !(form == Form.PAIRS && choices.handsFree)
+                    Method(form, on && can, can, Modifier.weight(1f)) { onChoose(choices.copy(forms = if (on) choices.forms - form else choices.forms + form)) }
+                }
+            }
+        }
+        if (choices.handsFree) Text("Pairs needs the screen, so it’s left out while you’re hands-free.", Modifier.padding(top = 10.dp), color = tone.soft)
         Heading("Questions")
         OneOf(listOf(10, 20, 30).map { it to "$it" }, choices.count) { onChoose(choices.copy(count = it)) }
         Heading("Seconds for each")
@@ -300,6 +316,44 @@ private fun Hardness(level: Level, on: Boolean, modifier: Modifier, onToggle: ()
     }
 }
 
+/** A way of answering, with a picture of it. */
+@Composable
+private fun Method(form: Form, on: Boolean, enabled: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    val tone = LocalTone.current
+    val press = rememberPress(1f)
+    val line = if (on) tone.back else tone.ink.copy(alpha = if (enabled) 1f else 0.45f)
+    Raised(
+        modifier.clip(Corner).toggleable(on, press.source, null, enabled, Role.Checkbox) { Feel.toggle(it); onToggle() },
+        SolidColor(if (on) tone.ink else tone.slab), if (on || !enabled) Color.Transparent else tone.lip(tone.slab), press, deep = 4.dp, down = on || !enabled,
+    ) {
+        Column(Modifier.heightIn(min = 92.dp).padding(horizontal = 4.dp, vertical = 9.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            FormPicture(form, line, if (on) tone.coin().face else line, Modifier.size(52.dp, 36.dp))
+            Text(form.title, color = line, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.W700, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Turns on the voice. */
+@Composable
+private fun HandsFree(on: Boolean, onTurn: (Boolean) -> Unit) {
+    val tone = LocalTone.current
+    val press = rememberPress(1f)
+    val line = if (on) tone.back else tone.ink
+    Raised(
+        Modifier.fillMaxWidth().clip(Corner).toggleable(on, press.source, null, role = Role.Switch) { Feel.toggle(it); onTurn(it) },
+        SolidColor(if (on) tone.ink else tone.slab), if (on) Color.Transparent else tone.lip(tone.slab), press, deep = 5.dp, down = on,
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Bars(if (on) tone.coin().face else line, Modifier.size(44.dp, 34.dp)) { if (on) 0.6f else 0f }
+            Column(Modifier.weight(1f)) {
+                Text("Hands-free", color = line, fontSize = 19.sp, fontWeight = FontWeight.W900)
+                Text(if (on) "Quid reads aloud, and you say your answers" else "Play with your voice", color = line, fontSize = 16.sp, lineHeight = 20.sp)
+            }
+            if (on) Tick(line, 24.dp)
+        }
+    }
+}
+
 /** A setting that's on or off. */
 @Composable
 private fun Turn(title: String, about: String, on: Boolean, onTurn: (Boolean) -> Unit) {
@@ -322,7 +376,7 @@ private fun Turn(title: String, about: String, on: Boolean, onTurn: (Boolean) ->
 @Composable
 fun AboutScreen(
     choices: Choices, total: Int, seenAny: Boolean, removed: Int,
-    onChoose: (Choices) -> Unit, onForget: () -> Unit, onRestore: () -> Unit, onSend: () -> Unit, onLook: () -> Unit, onBack: () -> Unit,
+    onChoose: (Choices) -> Unit, onForget: () -> Unit, onRestore: () -> Unit, onSend: () -> Unit, onLook: () -> Unit, onBack: () -> Unit, onHear: () -> Unit = {},
 ) {
     val tone = LocalTone.current
     var asking by remember { mutableStateOf(false) }
@@ -342,6 +396,11 @@ fun AboutScreen(
         Heading("Vibration")
         OneOf(listOf(0 to "Off", 1 to "Light", 2 to "Full"), choices.vibration) { onChoose(choices.copy(vibration = it)); Feel.right() }
         Turn("Sounds", "Not while your phone is on silent or vibrate.", choices.sounds) { onChoose(choices.copy(sounds = it)) }
+
+        Heading("Quid’s voice")
+        OneOf(Speaker.entries.map { it to it.title }, choices.speaker) { onChoose(choices.copy(speaker = it)); onHear() }
+        Heading("How quickly it speaks")
+        OneOf(Pace.entries.map { it to it.title }, choices.pace) { onChoose(choices.copy(pace = it)); onHear() }
 
         Heading("What you’ve seen")
         Text("There are ${total.grouped()} questions. Quid notes which ones this phone has shown, so they don’t come back until you’ve been through the rest.", color = tone.soft)
@@ -365,7 +424,8 @@ fun AboutScreen(
         Text(
             "Quid doesn’t have Android’s internet permission, so it can’t go online. In a game with buzzers, the phones connect straight " +
                 "to each other over Bluetooth, encrypted. The host’s phone is told your name and which questions you’ve seen, so that " +
-                "nobody gets a repeat, and forgets them when the game closes.",
+                "nobody gets a repeat, and forgets them when the game closes. When you play hands-free, this phone turns what it hears " +
+                "into words by itself. The sound is never saved, and the microphone is off whenever Quid isn’t waiting for you to speak.",
             color = tone.soft,
         )
 
@@ -376,7 +436,8 @@ fun AboutScreen(
                 "reworded and corrected for Quid, and are shared the same way at github.com/StoicStrides/Quiz. Others were made from " +
                 "GeoNames (CC BY 4.0), Pantheon, OurAirports, TidyTuesday, Periodic-Table-JSON, corpora and WordNet 3.1, " +
                 "copyright Princeton University. Film questions use data from TMDB, which hasn’t endorsed or certified Quid. " +
-                "The typeface is Gabarito by The Gabarito Project Authors, under the SIL Open Font License 1.1.",
+                "Quid speaks with Kokoro by hexgrad. It listens with a Zipformer model from the k2 project, Parakeet by NVIDIA (CC BY 4.0) and Silero VAD. " +
+                "They all run on this phone, in sherpa-onnx. The typeface is Gabarito by The Gabarito Project Authors, under the SIL Open Font License 1.1.",
             color = tone.soft,
         )
     }

@@ -6,14 +6,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,13 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -54,23 +49,21 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.quid.core.Category
+import app.quid.core.Form
 import app.quid.core.Level
+import app.quid.core.Reply
 
 enum class Mark { OPEN, RIGHT, WRONG, REST }
 
@@ -97,10 +90,25 @@ data class Board(
     val hurry: Boolean = false,
     /** Whether the player holding this phone got it right, once that's known. */
     val mine: Boolean? = null,
+    val form: Form = Form.CHOICE,
+    val matches: List<String> = emptyList(),
+    val claim: String? = null,
+    val range: IntRange? = null,
+    /** The answer to show once it's over: this player's, or the winner's. */
+    val given: Reply? = null,
+    val places: List<Int> = emptyList(),
+    /** What was right, once it's over. */
+    val answer: String? = null,
+    /** Whether the answer is a number, for the right keyboard. */
+    val number: Boolean = false,
+    /** Which option is being read aloud. */
+    val reading: Int? = null,
+    /** Answers can be spoken, so there's no need for the keyboard until it's asked for. */
+    val aloud: Boolean = false,
 )
 
 @Composable
-fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable ColumnScope.() -> Unit = {}, foot: @Composable ColumnScope.() -> Unit) {
+fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable ColumnScope.() -> Unit = {}, foot: @Composable ColumnScope.() -> Unit) {
     val tone = LocalTone.current
     val subject = board.wash ?: tone.color(board.category)
     val full = board.wash != null || tone.filled
@@ -117,7 +125,7 @@ fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable Column
     LaunchedEffect(board.key, board.hurry) { if (board.hurry) scroll.animateScrollTo(scroll.maxValue) }
     LaunchedEffect(board.key, board.mine) {
         when (board.mine) {
-            true -> { Feel.right(); spots.getOrNull(board.marks.indexOf(Mark.RIGHT))?.let { coins.from(it) } }
+            true -> { Feel.right(); (spots.getOrNull(board.marks.indexOf(Mark.RIGHT)) ?: spots[7])?.let { coins.from(it) } }
             false -> Feel.wrong()
             null -> {}
         }
@@ -158,10 +166,21 @@ fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable Column
             Page(
                 Modifier.onGloballyPositioned { stage.whole = it.size },
                 bottom = {
-                    Column(Modifier.onGloballyPositioned { stage.answers = it.positionInRoot().y }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        board.options.forEachIndexed { i, option ->
+                    val ink = Ticketing(tone.accent(subject, full), tone.onAccent(subject, full), tone.ticket(ground))
+                    val asleep = board.wash != null && !board.canAnswer
+                    val can = board.canAnswer && board.answer == null
+                    Column(Modifier.onGloballyPositioned { stage.answers = it.positionInRoot().y; spots[7] = it.boundsInRoot().center }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (board.form == Form.CHOICE) board.options.forEachIndexed { i, option ->
                             Box(Modifier.onGloballyPositioned { spots[i] = it.boundsInRoot().center }.arrive(board.key, i + 1)) {
-                                Option(i, option, tone.accent(subject, full), tone.onAccent(subject, full), tone.ticket(ground), board.marks[i], board.canAnswer, asleep = board.wash != null && !board.canAnswer) { onAnswer(i) }
+                                Option(i, option, ink, board.marks[i], can, asleep, board.reading == i) { onAnswer(Reply.Pick(i)) }
+                            }
+                        } else Box(Modifier.arrive(board.key, 2)) {
+                            when (board.form) {
+                                Form.TRUTH -> TrueOrFalse(board.claim.orEmpty(), board.answer, board.marks, ink, can, asleep, onAnswer)
+                                Form.TYPE -> Typing(board.key, (board.given as? Reply.Words)?.text, board.answer, board.mine == true, board.answer == null && board.number, ink, can, board.aloud, onAnswer)
+                                Form.SLIDE -> Sliding(board.key, board.range!!, (board.given as? Reply.Number)?.value, board.answer?.toIntOrNull(), ink, can, onAnswer)
+                                Form.ORDER -> Ordering(board.key, board.options, (board.given as? Reply.Places)?.places, board.places, ink, can, asleep, board.reading, board.aloud, onAnswer)
+                                else -> Pairing(board.key, board.options, board.matches, (board.given as? Reply.Places)?.places, board.places, ink, can, asleep, onAnswer)
                             }
                         }
                     }
@@ -273,47 +292,4 @@ fun TimeLeft(left: Long, limit: Long, color: Color, key: Any) = Row(Modifier.fil
         "$seconds", Modifier.widthIn(min = 32.dp).graphicsLayer { scaleX = beat.value; scaleY = beat.value }.clearAndSetSemantics { },
         softWrap = false, fontSize = 25.sp, fontWeight = FontWeight.W900,
     )
-}
-
-/** An answer to press, like a ticket with its number on the stub. The numbers are the ones you'll be able to say out loud. */
-@Composable
-private fun Option(index: Int, text: String, badge: Color, onBadge: Color, paper: Color, mark: Mark, enabled: Boolean, asleep: Boolean, onClick: () -> Unit) {
-    val tone = LocalTone.current
-    val look = tone.coin()
-    val press = rememberPress(1f)
-    val rest = animateFloatAsState(if (mark == Mark.REST || asleep && mark == Mark.OPEN) 0.6f else 1f, tween(200), label = "rest")
-    val right = mark == Mark.RIGHT
-    val wrong = mark == Mark.WRONG
-    Raised(
-        Modifier.pop(right).shake(wrong).fillMaxWidth().alpha(rest.value).clip(Corner)
-            .clickable(press.source, null, enabled && mark == Mark.OPEN, role = Role.Button, onClick = onClick)
-            .semantics { if (right) stateDescription = "Right answer" else if (wrong) stateDescription = "Wrong answer" },
-        face = if (right) struck(look) else SolidColor(if (wrong) paper.copy(alpha = 0.35f) else paper),
-        edge = if (right) look.edge else if (wrong) Color.Transparent else tone.lip(if (tone.dark) paper else lerp(paper, badge, 0.35f)),
-        press = press, deep = 5.dp, down = wrong || mark == Mark.REST, border = if (wrong) tone.ink else Color.Transparent,
-    ) {
-        Row(Modifier.glint(right).height(IntrinsicSize.Min).heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
-            val open = mark == Mark.OPEN || mark == Mark.REST
-            Box(
-                Modifier.width(54.dp).fillMaxHeight().drawBehind {
-                    if (open) drawRect(badge)
-                    // Where it would tear.
-                    val hole = 2.6.dp.toPx()
-                    val holes = (size.height / (hole * 3.4f)).toInt()
-                    if (!wrong) for (k in 0 until holes) drawCircle(if (open) paper else look.edge, hole, Offset(size.width, size.height * (k + 0.5f) / holes))
-                },
-                Alignment.Center,
-            ) {
-                when (mark) {
-                    Mark.RIGHT -> Tick(Ink, 28.dp)
-                    Mark.WRONG -> Cross(tone.ink, 26.dp)
-                    else -> Text("${index + 1}", color = onBadge, fontWeight = FontWeight.W900, fontSize = 25.sp)
-                }
-            }
-            Text(
-                text, Modifier.weight(1f).padding(start = 16.dp, end = 14.dp, top = 9.dp, bottom = 9.dp), color = if (right) Ink else tone.ink,
-                fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.W700, textDecoration = if (wrong) TextDecoration.LineThrough else null,
-            )
-        }
-    }
 }

@@ -7,3 +7,7 @@ local.properties
 *.apk
 /opentriviaqa/
 /app/src/main/assets/*.tsv
+/app/src/release/assets/voice/
+/app/libs/
+/voice/downloads/
+__pycache__/
