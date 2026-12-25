@@ -26,6 +26,7 @@ PHRASES = [
     "It was true.", "It was false.", "The right order was", "Did you say", "Is that your answer?", "Stop the game?", "Sorry, I didn’t catch that.", "Say it again?", "Next question.",
     "Here’s the first question.", "Last question.", "You got", "out of", "You got every one of them!", "Say again to play another, or stop.", "Goodbye.", "Your score is", "so far.",
     "Near enough. It was", "Hello. This is how I sound.",
+    "Is it", "Was it", "What’s the right order?", "Nice one, that’s right.", "Well done, that’s it.", "Exactly right.", "Not quite. It’s", "Afraid not. It’s", "Good guess, but it’s",
 ]
 PHRASES += [str(n) + "." for n in range(0, 61)] + [str(n) for n in range(1066, 2027)]
 

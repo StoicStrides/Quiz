@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.quid.core.Game
@@ -211,6 +213,12 @@ private fun Aloud(master: Quizmaster, game: Game, paused: Boolean, onSaid: (Said
         if (!paused) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             withContext(Dispatchers.Default) { master.turn(now) }?.let { said(it) }
         }
+    }
+    if (paused) LaunchedEffect(master) { master.rest() }
+    DisposableEffect(master, owner) {
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) master.rest() }
+        owner.lifecycle.addObserver(watch)
+        onDispose { owner.lifecycle.removeObserver(watch) }
     }
 }
 

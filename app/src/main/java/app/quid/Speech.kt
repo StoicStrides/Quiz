@@ -1,15 +1,6 @@
 package app.quid
 
-import android.annotation.SuppressLint
-import android.content.Context
 import android.content.res.AssetManager
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioRecord
-import android.media.AudioTrack
-import android.media.MediaRecorder
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
@@ -23,13 +14,6 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
-import kotlin.math.sqrt
 
 /** Who reads the questions. [id] is their place in the voice model. */
 enum class Speaker(val title: String, val id: Int) {
@@ -38,12 +22,15 @@ enum class Speaker(val title: String, val id: Int) {
 
 enum class Pace(val title: String, val speed: Float) { SLOW("Slower", 0.88f), NORMAL("Normal", 1f), QUICK("Quicker", 1.15f) }
 
+/** Something to say, in ordinary words and in the symbols for its sounds. Some voices read one and some the other. */
+data class Spoken(val words: String, val sounds: String)
+
 /** Turns sounds into speech and speech into words. Everything about it happens on this phone. */
 interface Speech {
     /** Loads everything, which takes a few seconds the first time. */
     fun prepare()
-    /** Speech at [SPOKEN] samples a second, from the symbols in spoken.gz. */
-    fun say(sounds: String, speaker: Speaker, pace: Pace): FloatArray
+    /** Speech at [SPOKEN] samples a second. */
+    fun say(line: Spoken, speaker: Speaker, pace: Pace): FloatArray
     /** What each listener wrote down. [expect] are words that are likely to come up. */
     fun write(sound: FloatArray, expect: List<String>): List<String>
     /** Tells speech from silence and noise. */
@@ -106,8 +93,8 @@ class Sherpa(private val assets: AssetManager?, private val root: String = "voic
 
     override fun prepare() { voice(); first(); second() }
 
-    override fun say(sounds: String, speaker: Speaker, pace: Pace): FloatArray =
-        voice().generateWithConfig("-", GenerationConfig(sid = speaker.id, speed = pace.speed, phonemeCodepoints = arrayOf(sounds.codePoints().toArray()))).samples
+    override fun say(line: Spoken, speaker: Speaker, pace: Pace): FloatArray =
+        voice().generateWithConfig("-", GenerationConfig(sid = speaker.id, speed = pace.speed, phonemeCodepoints = arrayOf(line.sounds.codePoints().toArray()))).samples
 
     override fun write(sound: FloatArray, expect: List<String>): List<String> = listOf(first() to expect.joinToString("/"), second() to "").map { (listener, words) ->
         val stream = if (words.isEmpty()) listener.createStream() else listener.createStream(words)
@@ -157,62 +144,3 @@ class Sherpa(private val assets: AssetManager?, private val root: String = "voic
         const val KEEP = 375
     }
 }
-
-/** The speaker and the microphone. */
-interface Air {
-    suspend fun play(sound: FloatArray)
-    /** Gives [onBlock] a block of sound at a time, until it says that it's had enough. */
-    suspend fun listen(onBlock: (FloatArray) -> Boolean)
-    fun begin() {}
-    fun end() {}
-}
-
-class PhoneAir(context: Context) : Air {
-    private val audio = context.getSystemService(AudioManager::class.java)
-    private val how = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(how).build()
-
-    /** Asks any music to pause while a game is being read. */
-    override fun begin() { audio.requestAudioFocus(focus) }
-    override fun end() { audio.abandonAudioFocusRequest(focus) }
-
-    override suspend fun play(sound: FloatArray): Unit = withContext(Dispatchers.IO) {
-        if (sound.isEmpty()) return@withContext
-        val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(Speech.SPOKEN).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
-        val track = AudioTrack.Builder().setAudioAttributes(how).setAudioFormat(format).setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(sound.size * 4).build()
-        try {
-            track.write(sound, 0, sound.size, AudioTrack.WRITE_BLOCKING)
-            track.play()
-            val ms = sound.size * 1000L / Speech.SPOKEN
-            val from = System.nanoTime()
-            while (track.playbackHeadPosition < sound.size && (System.nanoTime() - from) / 1_000_000 < ms + 600) delay(15)
-        } finally {
-            // Cut short if somebody answers by touch while it's still talking.
-            runCatching { track.pause(); track.flush() }
-            track.release()
-        }
-    }
-
-    // Only called once the permission has been given.
-    @SuppressLint("MissingPermission")
-    override suspend fun listen(onBlock: (FloatArray) -> Boolean): Unit = withContext(Dispatchers.IO) {
-        val room = AudioRecord.getMinBufferSize(Speech.HEARD, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT).coerceAtLeast(Speech.HEARD)
-        val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, Speech.HEARD, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, room)
-        try {
-            if (mic.state != AudioRecord.STATE_INITIALIZED) { delay(1_000); return@withContext }
-            mic.startRecording()
-            val block = FloatArray(Sherpa.BLOCK)
-            while (isActive) {
-                val got = mic.read(block, 0, block.size, AudioRecord.READ_BLOCKING)
-                if (got < 0) { delay(500); break }
-                if (got == block.size && !onBlock(block.copyOf())) break
-            }
-        } finally {
-            runCatching { mic.stop() }
-            mic.release()
-        }
-        coroutineContext.ensureActive()
-    }
-}
-
-fun loudness(block: FloatArray): Float = sqrt(block.fold(0f) { sum, x -> sum + x * x } / block.size.coerceAtLeast(1))

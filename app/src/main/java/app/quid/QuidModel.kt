@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Holds the game that's being played and everything the screens show. */
-class QuidModel(app: Application, private val disk: CoroutineDispatcher, private val speech: Speech = Sherpa(app.assets), private val air: Air = PhoneAir(app)) : AndroidViewModel(app) {
+class QuidModel(app: Application, private val disk: CoroutineDispatcher, private val speech: Speech = Sherpa(app.assets), private val air: Air = Booth(PhoneSockets(app))) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, Dispatchers.IO.limitedParallelism(1))
 
     private val store = Store(app)
@@ -100,6 +100,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher, private
     private fun speak(then: Quizmaster.() -> Unit) {
         voice.speaker = choices.speaker
         voice.pace = choices.pace
+        voice.cutIn = choices.cutIn
         quizmaster = voice
         voice.then()
     }

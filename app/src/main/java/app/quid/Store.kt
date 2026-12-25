@@ -24,6 +24,10 @@ data class Choices(
     val aloud: Boolean = false,
     val speaker: Speaker = Speaker.EMMA,
     val pace: Pace = Pace.NORMAL,
+    /** Whether it can be talked over, which means that the microphone is on while it's reading. */
+    val cutIn: Boolean = true,
+    /** What a game on this phone is called. With nothing here, it goes by its number. */
+    val title: String = "",
     /** What the other players see. */
     val name: String = "",
     /** 0 is off, 1 is light and 2 is full. */
@@ -57,6 +61,8 @@ class Store(private val context: Context) {
                 aloud = prefs.getBoolean("aloud", false),
                 speaker = pick("speaker", Speaker.EMMA),
                 pace = pick("pace", Pace.NORMAL),
+                cutIn = prefs.getBoolean("cutIn", true),
+                title = prefs.getString("title", null).orEmpty(),
                 way = Way.entries.getOrElse(prefs.getInt("way", 0)) { Way.SOLO },
                 name = prefs.getString("name", null).orEmpty(),
                 vibration = prefs.getInt("vibration", 2),
@@ -79,6 +85,8 @@ class Store(private val context: Context) {
             .putBoolean("aloud", value.aloud)
             .putString("speaker", value.speaker.name)
             .putString("pace", value.pace.name)
+            .putBoolean("cutIn", value.cutIn)
+            .putString("title", value.title)
             .putInt("way", value.way.ordinal)
             .putString("name", value.name)
             .putInt("vibration", value.vibration)

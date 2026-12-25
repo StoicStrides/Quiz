@@ -47,7 +47,7 @@ class QuizmasterTest {
         private val texts = ArrayList<String>()
 
         override fun prepare() { loads++ }
-        override fun say(sounds: String, speaker: Speaker, pace: Pace): FloatArray { texts += sounds; return floatArrayOf((texts.size - 1).toFloat()) }
+        override fun say(line: Spoken, speaker: Speaker, pace: Pace): FloatArray { texts += line.words; return floatArrayOf((texts.size - 1).toFloat()) }
         override fun write(sound: FloatArray, expect: List<String>) = texts[sound[0].toInt()].let { listOf(it, it) }
         override fun ears() = object : Ears {
             override var speaking = false
@@ -55,11 +55,25 @@ class QuizmasterTest {
         }
         override fun close() { closed++ }
 
-        override suspend fun play(sound: FloatArray) {
+        /** What the player says while Quid is saying something with these words in it. */
+        val over = ArrayDeque<Pair<String, String>>()
+        private var cut: String? = null
+        val parts = ArrayList<Float>()
+
+        override suspend fun play(sound: FloatArray, over: Boolean, onPart: (Float) -> Unit): Boolean {
             assertFalse("talked while it was listening", listening)
             talking = true
-            script += texts[sound[0].toInt()]
-            try { delay(1_000) } finally { talking = false }
+            val text = texts[sound[0].toInt()]
+            script += text
+            try {
+                for (k in 0..9) { onPart(k / 10f); delay(100) }
+            } finally {
+                talking = false
+            }
+            val next = this.over.firstOrNull()
+            if (!over || next == null || next.first !in text) return false
+            cut = this.over.removeFirst().second
+            return true
         }
 
         override suspend fun listen(onBlock: (FloatArray) -> Boolean) {
@@ -67,7 +81,7 @@ class QuizmasterTest {
             listening = true
             try {
                 delay(800)
-                val words = player.removeFirstOrNull()
+                val words = cut?.also { cut = null } ?: player.removeFirstOrNull()
                 if (words == null) { delay(60_000); return }
                 texts += words
                 onBlock(floatArrayOf((texts.size - 1).toFloat()))
@@ -110,7 +124,7 @@ class QuizmasterTest {
         room.player += listOf("say that again", "whats my score", "i dont know")
         assertEquals(Said.Play(Move.Pass(QuidModel.ME)), master.turn(game))
         assertEquals(2, room.script.count { game.asked.question.text in it })
-        assertTrue(room.script.any { it.startsWith("Your score is 0") })
+        assertTrue(room.script.any { "Your score is" in it && "0" in it })
         room.player += listOf("stop", "no", "stop", "yes")
         assertEquals(Said.Leave, master.turn(game))
         assertEquals(2, room.script.count { it == "Stop the game?" })
@@ -121,17 +135,17 @@ class QuizmasterTest {
         val passed = game(Form.CHOICE).after(Move.Pass(QuidModel.ME))
         room.player += null
         assertEquals(Said.Play(Move.Next), master(room).turn(passed))
-        assertEquals("It was ${passed.asked.question.answer}.", room.script.single())
+        assertEquals("It was ${passed.asked.question.answer}".trimEnd('.'), room.script.single().trimEnd('.'))
     }
 
     @Test fun `when it isn't sure, it asks`() = runTest {
         val room = Room(this)
         val asked = Picker(Random(1)).ask(pack.first { it.answer == "Bob Dylan" && it.wrong.none { w -> "Bob" in w } }, Form.CHOICE)
         val game = Game(listOf(asked), listOf(QuidModel.ME), null)
-        val mumble = listOf("bob dull", "bod ill in", "bobbed ill", "bo dill on", "bobbin", "bab dell an", "dilland", "bob", "dull").first { Ear.understand(listOf(it, it), asked) is Heard.Perhaps }
+        val mumble = listOf("bob dull", "bod ill in", "bobbed ill", "bo dill on", "bobbin", "bab dell an", "dilland", "bob", "dull", "bobby dale", "mob dealing", "dillon", "rob dilla").first { Ear.understand(listOf(it, it), asked) is Heard.Perhaps }
         room.player += listOf(mumble, "yes")
         assertEquals(Said.Play(Move.Answer(QuidModel.ME, asked.right)), master(room).turn(game))
-        assertTrue("${room.script}", room.script.any { it == "Did you say Bob Dylan." || it == "Did you say Bob Dylan" })
+        assertTrue("${room.script}", room.script.any { it == "Did you say Bob Dylan?" })
     }
 
     @Test fun `a touch interrupts it, and it carries on from there`() = runTest {
@@ -151,6 +165,37 @@ class QuizmasterTest {
         assertEquals(1, room.script.size)
     }
 
+    @Test fun `it can be talked over, and carries on if that wasn't an answer`() = runTest {
+        val room = Room(this)
+        val master = master(room)
+        val game = game(Form.CHOICE)
+        val question = game.asked.question.text
+        // Somebody chatting over the question, and then the answer in a sentence before the options are finished.
+        room.over += question to "pass the potatoes would you"
+        room.over += game.asked.options[3] to "ooh I think it's ${game.asked.question.answer}"
+        assertEquals(Said.Play(Move.Answer(QuidModel.ME, game.asked.right)), master.turn(game))
+        assertEquals("it said the question again", 2, room.script.count { it == question })
+        assertFalse(room.script.any { "Sorry" in it })
+        // Not if that's been turned off.
+        master.cutIn = false
+        room.over += question to "stop the game"
+        room.player += "pass"
+        assertEquals(Said.Play(Move.Pass(QuidModel.ME)), master.turn(game))
+    }
+
+    @Test fun `it waits for somebody to finish their sentence`() = runTest {
+        val room = Room(this)
+        val game = game(Form.CHOICE)
+        room.player += listOf("um hang on I think it's", game.asked.question.answer)
+        assertEquals(Said.Play(Move.Answer(QuidModel.ME, game.asked.right)), master(room).turn(game))
+        assertFalse(room.script.any { "Sorry" in it })
+    }
+
+    @Test fun `each option lights up as it's read`() = runTest {
+        val line = Quizmaster.Line(listOf(Quizmaster.Piece("Is it"), Quizmaster.Piece("Rome", ", ", 0), Quizmaster.Piece("Constantinople", ", or ", 1), Quizmaster.Piece("Bath", "?", 2)))
+        assertEquals(listOf(null, 0, 1, 1, 2), listOf(0f, 0.25f, 0.45f, 0.7f, 0.95f).map(line::at))
+    }
+
     @Test fun `the clock only runs while it's waiting for an answer`() = runTest {
         val room = Room(this)
         val master = master(room)
@@ -158,7 +203,7 @@ class QuizmasterTest {
         val turn = launch { master.turn(game) }
         var before = 0
         while (!room.listening) { assertFalse(master.waiting); advanceTimeBy(100); before++ }
-        assertTrue(before >= 50)
+        assertTrue(before >= 20)
         assertTrue(master.waiting)
         turn.cancelAndJoin()
     }

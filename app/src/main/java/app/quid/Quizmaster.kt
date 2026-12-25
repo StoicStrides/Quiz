@@ -33,8 +33,8 @@ sealed interface Said {
 }
 
 /**
- * Runs a game out loud: reads each question, listens for the answer, and says how it went. It never listens while it's
- * talking, or it would hear itself.
+ * Runs a game out loud: reads each question, listens for the answer, and says how it went. With [cutIn], it can be talked
+ * over: it stops to listen, and picks up where it left off if that wasn't an answer.
  *
  * Call [turn] with the game as it stands, and do what it returns. It should be cancelled and called again whenever a
  * question opens or closes, so that a touch always wins. [said] gives the sounds of a text.
@@ -64,18 +64,50 @@ class Quizmaster(
 
     var speaker = Speaker.EMMA
     var pace = Pace.NORMAL
+    var cutIn = true
 
-    /** Texts said as one breath, such as "One. Paris." */
-    class Line(val texts: List<String>, val option: Int? = null, val list: Boolean = false)
+    /** Part of something said, and what comes [after] it. If it's an option, [option] says which. */
+    class Piece(val text: String, val after: String = " ", val option: Int? = null)
 
-    private fun line(vararg texts: String, option: Int? = null) = Line(texts.toList(), option)
+    /** Said as one breath, such as "Is it Rome, Paris, Madrid, or Berlin?" */
+    class Line(val pieces: List<Piece>) {
+        /** Which option it's reading by the time it's this far through. */
+        fun at(part: Float): Int? {
+            val all = pieces.sumOf { it.text.length + 1 }
+            var from = 0
+            var now: Int? = null
+            for (p in pieces) {
+                if (from.toFloat() / all > part) break
+                now = p.option
+                from += p.text.length + 1
+            }
+            return now
+        }
+    }
 
-    private fun sounds(line: Line): String = line.texts.mapNotNull(said).mapIndexed { i, s -> if (i < line.texts.lastIndex && line.option == null) s.trimEnd('.') + if (line.list && i > 0) "," else "" else s }
-        .joinToString(" ").let { if (it.isNotEmpty() && it.last() !in ".?!") "$it." else it }
+    private fun line(vararg texts: String) = Line(texts.map { Piece(it) })
+
+    /** [those], as somebody would read them out: "One, two, three, or four?" */
+    private fun list(before: String?, those: List<String>, last: String, end: String) =
+        Line(listOfNotNull(before?.let { Piece(it) }) + those.mapIndexed { i, s -> Piece(s, if (i == those.lastIndex) end else if (i == those.lastIndex - 1 && last.isNotEmpty()) ", $last " else ", ", i) })
+
+    private fun spoken(line: Line): Spoken {
+        val words = StringBuilder()
+        val sounds = StringBuilder()
+        for ((i, p) in line.pieces.withIndex()) {
+            val s = said(p.text) ?: continue
+            val inside = i < line.pieces.lastIndex
+            // A full stop in the middle of a sentence would have it stop.
+            words.append(if (inside && p.after != " ") p.text.trimEnd('.') else p.text).append(p.after)
+            sounds.append(if (inside) s.trimEnd('.') else s).append(p.after.replace(" or ", " ɔː ").replace(" and ", " ænd "))
+        }
+        fun ended(s: String) = s.trim().let { if (it.isNotEmpty() && it.last() !in ".?!") "$it." else it }
+        return Spoken(ended(words.toString()), ended(sounds.toString()))
+    }
 
     // --- Making speech before it's needed ---
 
-    private class Take(val sounds: String, val speaker: Speaker, val pace: Pace) {
+    private class Take(val line: Spoken, val speaker: Speaker, val pace: Pace) {
         val sound = CompletableDeferred<FloatArray>()
     }
 
@@ -84,8 +116,8 @@ class Quizmaster(
     private var maker: Job? = null
 
     private fun take(line: Line): Take {
-        val sounds = sounds(line)
-        return takes.getOrPut("$speaker $pace $sounds") { Take(sounds, speaker, pace) }
+        val spoken = spoken(line)
+        return takes.getOrPut("$speaker $pace ${spoken.words} ${spoken.sounds}") { Take(spoken, speaker, pace) }
     }
 
     /** Makes [lines] next, in this order, and forgets anything else that was going to be made. */
@@ -99,36 +131,38 @@ class Quizmaster(
                 val next = synchronized(takes) {
                     queue.firstOrNull { !it.sound.isCompleted }.also { found -> queue = queue.filter { it !== found }; if (found == null) maker = null }
                 } ?: break
-                next.sound.complete(runCatching { if (next.sounds.isEmpty()) FloatArray(0) else speech.say(next.sounds, next.speaker, next.pace) }.getOrDefault(FloatArray(0)))
+                next.sound.complete(runCatching { if (next.line.sounds.isEmpty()) FloatArray(0) else speech.say(next.line, next.speaker, next.pace) }.getOrDefault(FloatArray(0)))
             }
         }
     }
 
-    private suspend fun say(lines: List<Line>, then: List<Line> = emptyList()) {
+    /** Gives back which line it was on if somebody talked over it, or null if it got to the end. */
+    private suspend fun say(lines: List<Line>, then: List<Line> = emptyList(), over: Boolean = false): Int? {
         waiting = false
         plan(lines + then)
         if (talk != Talk.LOADING) talk = Talk.READING
         try {
-            for (line in lines) {
+            for ((i, line) in lines.withIndex()) {
                 val sound = synchronized(takes) { take(line) }.sound.await()
                 talk = Talk.READING
-                reading = line.option
                 level = 0.55f
-                air.play(sound)
+                if (air.play(sound, over && cutIn) { part -> reading = line.at(part) }) return i
                 level = 0f
+                reading = null
             }
+            return null
         } finally {
             reading = null
             level = 0f
         }
     }
 
-    private suspend fun say(vararg texts: String) = say(listOf(line(*texts)))
+    private suspend fun say(vararg texts: String) { say(listOf(line(*texts))) }
 
     // --- Listening ---
 
-    /** Listens for one thing to be said, for as long as [ms] if that's given. Null if nothing was. */
-    private suspend fun hear(asked: Asked?, ms: Long? = null): Heard? {
+    /** Waits for one thing to be said, for as long as [ms] if that's given. */
+    private suspend fun catch(ms: Long?): FloatArray? {
         val ears = withContext(hearing) { speech.ears() }
         var sound: FloatArray? = null
         try {
@@ -150,41 +184,56 @@ class Quizmaster(
             level = 0f
             ears.close()
         }
-        val got = sound ?: return null
-        talk = Talk.THINKING
-        val written = withContext(hearing) { speech.write(got, Ear.expect(asked)) }
-        val what = Ear.understand(written, asked)
-        heard = written.map(Ear::gist).filter { it.isNotEmpty() }.maxByOrNull { it.length }?.take(60)
-        return what
+        return sound
+    }
+
+    /** What somebody meant by what they said. Null if nobody said anything within [ms]. */
+    private suspend fun hear(asked: Asked?, ms: Long? = null): Heard? {
+        var start = emptyList<String>()
+        while (true) {
+            // After "I think it's…", there's a while to finish the sentence.
+            val got = catch(if (start.isEmpty()) ms else 7_000) ?: return if (start.isEmpty()) null else Heard.Thinking
+            talk = Talk.THINKING
+            val written = withContext(hearing) { speech.write(got, Ear.expect(asked)) }
+            val whole = if (start.isEmpty()) written else start.zip(written) { a, b -> "$a $b" }
+            heard = whole.filter { it.isNotBlank() }.maxByOrNull { Ear.gist(it).length }?.let { if (it.length <= 60) it.lowercase().trim() else Ear.gist(it).take(60) }
+            var what = Ear.understand(written, asked)
+            if (start.isNotEmpty() && (what == Heard.Unclear || what is Heard.Perhaps)) what = Ear.understand(whole, asked).takeIf { it != Heard.Thinking } ?: what
+            if (what != Heard.Thinking) return what
+            start = whole
+        }
     }
 
     // --- The game ---
 
     private fun script(asked: Asked): List<Line> {
         val question = line(asked.question.text)
-        fun options() = asked.options.mapIndexed { i, option -> line(NUMBERS[i], option, option = i) }
+        val then = PAST.containsMatchIn(asked.question.text)
         return when (asked.form) {
-            Form.CHOICE -> listOf(question) + options()
-            Form.ORDER -> listOf(question) + options() + line("Say the numbers in order.")
-            Form.TRUTH -> listOf(question, line(asked.claim!!), line("True or false?"))
+            Form.CHOICE -> listOf(question, list(if (then) "Was it" else "Is it", asked.options, "or", "?"))
+            // These need numbers, because the names can be long to say in a row.
+            Form.ORDER -> listOf(question) + asked.options.mapIndexed { i, option -> Line(listOf(Piece(NUMBERS[i], ", ", i), Piece(option, ".", i))) } + line("What’s the right order?")
+            Form.TRUTH -> listOf(question, Line(listOf(Piece(asked.claim!!, "."))), line("True or false?"))
             else -> listOf(question)
         }
     }
 
+    /** One of [those]. The same for the same question, but not for every question. */
+    private fun some(those: List<String>, asked: Asked) = those[abs(asked.question.id.hashCode()) % those.size]
+
     /** What to say about [reply], or about no reply at all. */
     private fun verdict(asked: Asked, reply: Reply?, right: Boolean, ranOut: Boolean): List<Line> {
         val answer = asked.question.answer
-        // The same for the same question, but not for every question.
-        val well = WELL[abs(asked.question.id.hashCode()) % WELL.size]
+        val well = line(some(WELL, asked))
         return when {
-            asked.form == Form.ORDER || asked.form == Form.PAIRS -> if (right) listOf(line(well)) else listOf(Line(listOf("The right order was") + asked.question.items, list = true))
-            asked.form == Form.TRUTH && asked.claim == answer -> listOf(if (right) line(well) else line("It was true."))
-            asked.form == Form.TRUTH -> listOf(line(if (right) well else "It was false."), line("It was", answer))
+            asked.form == Form.ORDER || asked.form == Form.PAIRS -> if (right) listOf(well) else listOf(list("The right order was", asked.question.items, "and", "."))
+            asked.form == Form.TRUTH && asked.claim == answer -> listOf(if (right) well else line("It was true."))
+            asked.form == Form.TRUTH -> listOf(if (right) well else line("It was false."), line("It was", answer))
             right && reply is Reply.Number && reply.value != answer.toInt() -> listOf(line("Near enough. It was", answer))
-            right -> listOf(line(well))
+            right -> listOf(well)
             ranOut -> listOf(line("Time’s up. It was", answer))
             reply == null -> listOf(line("It was", answer))
-            else -> listOf(line("No, it’s", answer))
+            else -> listOf(line(some(MISSED, asked), answer))
         }
     }
 
@@ -216,29 +265,35 @@ class Quizmaster(
         fun answer(reply: Reply) = Said.Play(Move.Answer(QuidModel.ME, reply))
         // While they're thinking, it gets ready for whatever they might say, and then for the next question.
         val ahead = verdict(asked, null, right = true, ranOut = false) + verdict(asked, Reply.Words(""), right = false, ranOut = false) + after(game)
-        say(opening(game) + script(asked), then = ahead)
+        val lines = opening(game) + script(asked)
+        var from = 0
         var missed = 0
-        while (true) when (val h = hear(asked)) {
-            null -> {}
-            is Heard.Answer -> return answer(h.reply)
-            is Heard.Perhaps -> {
-                heard = h.saying
-                if (said(h.saying) != null) say("Did you say", h.saying) else say("Is that your answer?")
-                val sure = hear(asked)
-                if (sure is Heard.Answer) return answer(sure.reply)
-                if (sure == Heard.Do(Command.YES)) return answer(h.reply)
-                if (sure == Heard.Do(Command.PASS)) return Said.Play(Move.Pass(QuidModel.ME))
-                say("Say it again?")
+        while (true) {
+            val cut = if (from < lines.size) say(lines.drop(from), then = ahead, over = true)?.plus(from) else null
+            // If they talked over it and it wasn't an answer, it carries on from the start of that sentence.
+            from = cut ?: lines.size
+            when (val h = hear(asked, if (cut == null) null else 2_500)) {
+                is Heard.Answer -> return answer(h.reply)
+                is Heard.Perhaps -> {
+                    heard = h.saying
+                    if (said(h.saying) != null) say(listOf(Line(listOf(Piece("Did you say"), Piece(h.saying, "?"))))) else say("Is that your answer?")
+                    val sure = hear(asked, 8_000)
+                    if (sure is Heard.Answer) return answer(sure.reply)
+                    if (sure == Heard.Do(Command.YES)) return answer(h.reply)
+                    if (sure == Heard.Do(Command.PASS)) return Said.Play(Move.Pass(QuidModel.ME))
+                    if (cut == null) say("Say it again?")
+                }
+                is Heard.Do -> when (h.command) {
+                    Command.PASS -> return Said.Play(Move.Pass(QuidModel.ME))
+                    Command.REPEAT -> from = lines.size - script(asked).size
+                    Command.SCORE -> score(game)
+                    Command.STOP -> if (sure()) return Said.Leave
+                    else -> {}
+                }
+                // Twice is helpful. After that, it's probably somebody else talking.
+                Heard.Unclear -> if (cut == null && heard != null && missed++ < 2) say("Sorry, I didn’t catch that.")
+                Heard.Thinking, null -> {}
             }
-            is Heard.Do -> when (h.command) {
-                Command.PASS -> return Said.Play(Move.Pass(QuidModel.ME))
-                Command.REPEAT -> say(script(asked), then = ahead)
-                Command.SCORE -> score(game)
-                Command.STOP -> if (sure()) return Said.Leave
-                else -> {}
-            }
-            // Twice is helpful. After that, it's probably somebody else talking.
-            Heard.Unclear -> if (heard != null && missed++ < 2) say("Sorry, I didn’t catch that.")
         }
     }
 
@@ -259,7 +314,7 @@ class Quizmaster(
         say(lines, then = after(game))
         while (true) when (val h = hear(null, 2_000)) {
             is Heard.Do -> when (h.command) {
-                Command.REPEAT -> say(script(result.asked) + lines)
+                Command.REPEAT -> say(script(result.asked) + lines, over = true)
                 Command.SCORE -> score(game)
                 Command.STOP -> if (sure()) return Said.Leave
                 else -> return Said.Play(Move.Next)
@@ -275,7 +330,7 @@ class Quizmaster(
         plan(lines)
         // The score on the screen takes this long to count up.
         delay(2_300)
-        say(lines)
+        say(lines, over = true)
         repeat(6) {
             when ((hear(null, 10_000) as? Heard.Do)?.command) {
                 Command.REPEAT, Command.YES, Command.NEXT -> return Said.Again
@@ -307,16 +362,21 @@ class Quizmaster(
         CoroutineScope(making).launch { withContext(hearing) { if (!wanted) speech.close() } }
     }
 
+    /** Switches the microphone off at once, for when Quid isn't on the screen any more. */
+    fun rest() = air.rest()
+
     /** Every text that this can say about [asked], and at any other time. */
     fun everything(asked: Asked): List<String> =
-        (script(asked) + verdict(asked, null, true, false) + verdict(asked, null, false, false) + verdict(asked, null, false, true) + verdict(asked, Reply.Words(""), false, false)).flatMap { it.texts }
+        (script(asked) + verdict(asked, null, true, false) + verdict(asked, null, false, false) + verdict(asked, null, false, true) + verdict(asked, Reply.Words(""), false, false)).flatMap { l -> l.pieces.map { it.text } }
 
     companion object {
+        private val PAST = Regex("\\b(did|was|were|had|wrote|sang|won|painted|composed|directed|invented|discovered|founded|released|played|became|came|starred|built|designed|led|ruled|died|born)\\b")
         private val NUMBERS = listOf("One.", "Two.", "Three.", "Four.")
-        val WELL = listOf("That’s right.", "Yes, that’s it.", "Correct.", "That’s spot on.", "You got it.")
+        val WELL = listOf("That’s right.", "Yes, that’s it.", "Correct.", "That’s spot on.", "You got it.", "Nice one, that’s right.", "Well done, that’s it.", "Exactly right.")
+        val MISSED = listOf("No, it’s", "Not this time. It’s", "Not quite. It’s", "Afraid not. It’s", "Good guess, but it’s")
         val ASIDES = listOf(
             "Here’s the first question.", "Last question.", "Did you say", "Is that your answer?", "Say it again?", "Sorry, I didn’t catch that.", "Stop the game?", "Your score is", "so far.",
-            "Near enough. It was", "You got every one of them!", "You got", "out of", "Say again to play another, or stop.", "Goodbye.", "Hello. This is how I sound.",
-        ) + (0..30).map { "$it." }
+            "Near enough. It was", "You got every one of them!", "You got", "out of", "Say again to play another, or stop.", "Goodbye.", "Hello. This is how I sound.", "Is it", "Was it", "What’s the right order?",
+        ) + MISSED + WELL + (0..30).map { "$it." }
     }
 }

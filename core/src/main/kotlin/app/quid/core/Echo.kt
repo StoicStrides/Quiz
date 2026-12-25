@@ -91,9 +91,16 @@ class Echo {
     private var last = FloatArray(BLOCK)
     private var streak = 0
     private var quiet = 0
+    /** How much it has learnt about [left], which goes quickly at first. */
+    private var learnt = 0
 
     /** Whether somebody seems to be talking over it. It takes about a tenth of a second to be sure. */
     val talkedOver: Boolean get() = streak >= HOLD
+    /** The same, for twice as long. */
+    val certain: Boolean get() = streak >= HOLD * 2
+
+    /** Call this when Quid starts to say something new. Whatever was said before that isn't talking over it. */
+    fun starting() { streak = 0 }
 
     /** Call this after a false alarm. It expects more of its own voice to get through from now on. */
     fun wasMe() {
@@ -137,6 +144,7 @@ class Echo {
         for (k in 0 until WINDOW) meanMic += loud(heardLoud, k) / WINDOW
         var best = 0f
         var bestAt = -1
+        var here = 0f
         for (lag in 0 until LONGEST) {
             var mean = 0f
             for (k in 0 until WINDOW) mean += loud(spokeLoud, k + lag) / WINDOW
@@ -151,11 +159,12 @@ class Echo {
             }
             val score = both / sqrt(a * b)
             if (score > best) { best = score; bestAt = lag }
+            if (kotlin.math.abs(lag - delay / BLOCK) <= 1) here = max(here, score)
         }
         if (best < 0.6f || bestAt < 0) return
         val found = bestAt * BLOCK
         // Somewhere new has to be seen a few times before it's believed.
-        if (delay > 0 && kotlin.math.abs(found - delay) > BLOCK && ++sure < 3) return
+        if (delay > 0 && kotlin.math.abs(found - delay) > BLOCK && (best < 0.8f || best < here + 0.2f || ++sure < 4)) return
         sure = 0
         delay = max(found, 1)
         if (bestAt - shift in 0..REACH) return
@@ -253,19 +262,23 @@ class Echo {
         fourier.forward(re, im)
         var above = 0f
         for (b in 0 until BANDS) {
-            var mine = 0f
             var heard = 0f
-            val i = (newest + max(shift, delay / BLOCK)) % KEPT
-            for (k in EDGES[b] until EDGES[b + 1]) {
-                heard += re[k] * re[k] + im[k] * im[k]
-                mine += pastRe[i][k] * pastRe[i][k] + pastIm[i][k] * pastIm[i][k]
+            for (k in EDGES[b] until EDGES[b + 1]) heard += re[k] * re[k] + im[k] * im[k]
+            // The loudest of three, because it's never quite certain how late the echo is.
+            var mine = 0f
+            for (near in -1..1) {
+                val i = (newest + max(0, max(shift, delay / BLOCK) + near)) % KEPT
+                var sum = 0f
+                for (k in EDGES[b] until EDGES[b + 1]) sum += pastRe[i][k] * pastRe[i][k] + pastIm[i][k] * pastIm[i][k]
+                mine = max(mine, sum)
             }
             smooth[b] = 0.5f * smooth[b] + 0.5f * heard
             // A room goes on ringing for a while after it has stopped.
             ringing[b] = max(mine, ringing[b] * 0.94f)
             hush[b] = if (smooth[b] < hush[b]) 0.8f * hush[b] + 0.2f * smooth[b] else min(hush[b] * 1.004f + 1e-9f, smooth[b])
-            // What's usual is what it stays under seven times in ten. A player only shifts that slowly.
-            if (ringing[b] > 0.02f) left[b] = (left[b] * if (smooth[b] / ringing[b] > left[b]) RISE else FALL).coerceIn(1e-6f, 3f)
+            // What's usual is what it stays under seven times in ten. It only learns that while Quid is really talking and
+            // nobody else seems to be, or a player would teach it to ignore them.
+            if (mine > 0.02f && mine > ringing[b] * 0.1f && streak < HOLD) left[b] = (left[b] * exp((if (smooth[b] / ringing[b] > left[b]) 0.7f else -0.3f) * if (learnt < 1_500) 0.15f else 0.04f)).coerceIn(1e-6f, 3f).also { learnt++ }
             val expected = left[b] * ringing[b] + 3 * hush[b] + FLOOR
             above += (ln(max(smooth[b], 1e-12f) / expected) / LN2).coerceIn(-2f, 4f)
         }
@@ -292,10 +305,8 @@ class Echo {
         private const val BANDS = 8
         // From 250 Hz to 5 kHz, which is where speech is.
         private val EDGES = intArrayOf(8, 16, 24, 34, 46, 62, 84, 114, 160)
-        private const val HOLD = 8
+        private const val HOLD = 9
         private const val FLOOR = 2e-3f
-        private val RISE = exp(0.7f * 0.04f)
-        private val FALL = exp(-0.3f * 0.04f)
         private const val LN2 = 0.6931472f
     }
 }
