@@ -19,3 +19,8 @@ tasks.test {
     inputs.dir("../app/src/main/assets")
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
+
+// Where the recordings for EchoTest are, if there are any.
+tasks.test {
+    for (name in listOf("quid.echo")) providers.gradleProperty(name).orNull?.let { jvmArgs("-D$name=$it"); testLogging.showStandardStreams = true; outputs.upToDateWhen { false } }
+}
