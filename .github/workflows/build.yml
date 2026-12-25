@@ -1,0 +1,87 @@
+name: Build Quid
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      # Always the same version, so the list of checked questions keeps matching it.
+      - uses: actions/checkout@v5
+        with:
+          repository: uberspot/OpenTriviaQA
+          ref: dcc1cdf36c2985ed5c849d1f2265c5041ffcdfb9
+          path: opentriviaqa
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the question packs
+        run: |
+          python3 questions/build.py opentriviaqa app/src/main/assets | tee packs.txt
+          echo "::notice title=Questions::$(grep -oE '^(checked|extra): [0-9]+' packs.txt | paste -sd ' ')"
+
+      - name: Unpack signing key, if there is one
+        env:
+          KEYSTORE_BASE64: ${{ secrets.QUID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/quid.jks"
+            echo "QUID_KEYSTORE=$RUNNER_TEMP/quid.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning title=Signature::No key in the secrets, so this build has a temporary one and won't install over another"
+          fi
+
+      - name: Test and build
+        env:
+          QUID_KEYSTORE_PASSWORD: ${{ secrets.QUID_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew --console=plain :core:test :app:testDebugUnitTest :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk Quid.apk
+
+      - name: Say how the tests went
+        if: always()
+        run: |
+          mkdir -p results
+          cp -r core/build/test-results results/core || true
+          cp -r app/build/test-results results/app || true
+          python3 .github/failed-tests.py results
+
+      - name: Check that the APK can't go online
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump permissions Quid.apk
+          if "$tools/aapt2" dump permissions Quid.apk | grep -q 'android.permission'; then
+            echo "::error title=Privacy::The APK asks Android for a permission"
+            exit 1
+          fi
+
+      - name: Keep test results and pictures of the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            app/build/screens
+            results
+          if-no-files-found: ignore
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Quid-apk
+          path: Quid.apk

@@ -1,0 +1,94 @@
+# Each block makes one question per pair. Wrong answers come from the same line.
+@geo What is the capital of {}?
+Albania=Tirana; Austria=Vienna; Belgium=Brussels; Bosnia and Herzegovina=Sarajevo; Bulgaria=Sofia; Croatia=Zagreb; Czechia=Prague; Hungary=Budapest; Montenegro=Podgorica; North Macedonia=Skopje; Romania=Bucharest; Serbia=Belgrade; Slovakia=Bratislava; Slovenia=Ljubljana; Switzerland=Bern; Moldova=Chișinău
+Denmark=Copenhagen; Estonia=Tallinn; Finland=Helsinki; Iceland=Reykjavik; Latvia=Riga; Lithuania=Vilnius; Norway=Oslo; Sweden=Stockholm; Poland=Warsaw; Belarus=Minsk; Ukraine=Kyiv
+Portugal=Lisbon; Malta=Valletta; Cyprus=Nicosia; Greece=Athens; Turkey=Ankara; Liechtenstein=Vaduz; Andorra=Andorra la Vella
+Canada=Ottawa; Australia=Canberra; New Zealand=Wellington; Brazil=Brasília; Fiji=Suva; Papua New Guinea=Port Moresby; Samoa=Apia; Tonga=Nukuʻalofa
+Argentina=Buenos Aires; Chile=Santiago; Colombia=Bogotá; Ecuador=Quito; Guyana=Georgetown; Paraguay=Asunción; Peru=Lima; Suriname=Paramaribo; Uruguay=Montevideo; Venezuela=Caracas
+Bahamas=Nassau; Barbados=Bridgetown; Belize=Belmopan; Costa Rica=San José; Cuba=Havana; Dominican Republic=Santo Domingo; El Salvador=San Salvador; Haiti=Port-au-Prince; Honduras=Tegucigalpa; Jamaica=Kingston; Nicaragua=Managua; Trinidad and Tobago=Port of Spain; Grenada=St George's
+Algeria=Algiers; Egypt=Cairo; Ethiopia=Addis Ababa; Libya=Tripoli; Morocco=Rabat; Sudan=Khartoum; Tunisia=Tunis; Somalia=Mogadishu; Eritrea=Asmara; Djibouti=Djibouti City
+Angola=Luanda; Botswana=Gaborone; Ghana=Accra; Kenya=Nairobi; Madagascar=Antananarivo; Malawi=Lilongwe; Mali=Bamako; Mozambique=Maputo; Namibia=Windhoek; Nigeria=Abuja; Rwanda=Kigali; Senegal=Dakar; Sierra Leone=Freetown; Uganda=Kampala; Zambia=Lusaka; Zimbabwe=Harare; Cameroon=Yaoundé; Burkina Faso=Ouagadougou; Liberia=Monrovia
+Afghanistan=Kabul; Armenia=Yerevan; Azerbaijan=Baku; Georgia=Tbilisi; Iran=Tehran; Iraq=Baghdad; Jordan=Amman; Kazakhstan=Astana; Kyrgyzstan=Bishkek; Lebanon=Beirut; Oman=Muscat; Pakistan=Islamabad; Qatar=Doha; Saudi Arabia=Riyadh; Syria=Damascus; Uzbekistan=Tashkent; Turkmenistan=Ashgabat; Tajikistan=Dushanbe
+Bangladesh=Dhaka; Bhutan=Thimphu; Cambodia=Phnom Penh; India=New Delhi; Laos=Vientiane; Malaysia=Kuala Lumpur; Maldives=Malé; Mongolia=Ulaanbaatar; Nepal=Kathmandu; North Korea=Pyongyang; Philippines=Manila; South Korea=Seoul; Thailand=Bangkok; Vietnam=Hanoi; Taiwan=Taipei
+@geo What is the capital of the US state of {}?
+Alaska=Juneau; Arizona=Phoenix; California=Sacramento; Colorado=Denver; Florida=Tallahassee; Georgia=Atlanta; Hawaii=Honolulu; Illinois=Springfield; Louisiana=Baton Rouge; Massachusetts=Boston; Michigan=Lansing; Minnesota=Saint Paul; Nevada=Carson City; New Mexico=Santa Fe; New York=Albany; Ohio=Columbus; Oregon=Salem; Pennsylvania=Harrisburg; Tennessee=Nashville; Texas=Austin; Utah=Salt Lake City; Virginia=Richmond; Washington=Olympia; Kentucky=Frankfort
+@geo What is the currency of {}?
+Japan=Yen; China=Yuan; South Korea=Won; Thailand=Baht; Vietnam=Dong; Malaysia=Ringgit; Indonesia=Rupiah; Bangladesh=Taka; Mongolia=Tögrög; Cambodia=Riel; Laos=Kip
+Poland=Złoty; Hungary=Forint; Czechia=Koruna; Ukraine=Hryvnia; Romania=Leu; Albania=Lek; Switzerland=Franc; Denmark=Krone; Turkey=Lira; Georgia=Lari
+South Africa=Rand; Nigeria=Naira; Kenya=Shilling; Ghana=Cedi; Zambia=Kwacha; Ethiopia=Birr; Morocco=Dirham; Botswana=Pula; Angola=Kwanza
+Brazil=Real; Peru=Sol; Costa Rica=Colón; Paraguay=Guaraní; Guatemala=Quetzal; Honduras=Lempira; Mexico=Peso; Haiti=Gourde
+Saudi Arabia=Riyal; Israel=Shekel; Kuwait=Dinar; Armenia=Dram; Kazakhstan=Tenge; Uzbekistan=Som; Azerbaijan=Manat
+@geo In which country is {}?
+Machu Picchu=Peru; Chichén Itzá=Mexico; Tikal=Guatemala; Angel Falls=Venezuela; the Atacama Desert=Chile; Easter Island=Chile; the Christ the Redeemer statue=Brazil; the city of Cartagena de Indias=Colombia; Ushuaia=Argentina
+Petra=Jordan; Persepolis=Iran; the Burj Khalifa=United Arab Emirates; Göbekli Tepe=Turkey; the city of Aleppo=Syria; the ancient city of Babylon=Iraq; the city of Samarkand=Uzbekistan
+Angkor Wat=Cambodia; Borobudur=Indonesia; the Taj Mahal=India; Mount Fuji=Japan; the Terracotta Army=China; Ha Long Bay=Vietnam; the Petronas Towers=Malaysia; the island of Phuket=Thailand; the rock fortress of Sigiriya=Sri Lanka; the island of Cebu=Philippines; the city of Mandalay=Myanmar
+Uluru=Australia; Milford Sound=New Zealand; Table Mountain=South Africa; Abu Simbel=Egypt; Timbuktu=Mali; Mount Kilimanjaro=Tanzania; the city of Marrakesh=Morocco; the Masai Mara=Kenya; the Okavango Delta=Botswana; the ruins of Carthage=Tunisia; the rock churches of Lalibela=Ethiopia
+Neuschwanstein Castle=Germany; the Alhambra=Spain; the Leaning Tower of Pisa=Italy; Mont-Saint-Michel=France; the city of Dubrovnik=Croatia; the Acropolis=Greece; Hallstatt=Austria; the city of Bruges=Belgium; the city of Kraków=Poland; the Algarve=Portugal; Transylvania=Romania; Lake Bled=Slovenia; the ski resort of Zermatt=Switzerland; Bran Castle=Romania
+the Geirangerfjord=Norway; the Blue Lagoon geothermal spa=Iceland; the original Legoland=Denmark; the Ice Hotel in Jukkasjärvi=Sweden; the city of Tampere=Finland; the city of Tartu=Estonia; the city of Kaunas=Lithuania; the island of Saaremaa=Estonia
+@geo Which river flows through {}?
+London=Thames; Newcastle=Tyne; Liverpool=Mersey; Glasgow=Clyde; Bristol=Avon; Leeds=Aire; Cardiff=Taff; Belfast=Lagan; York=Ouse; Nottingham=Trent; Norwich=Wensum; Worcester=Severn; Exeter=Exe; Lincoln=Witham; Durham=Wear
+Paris=Seine; Rome=Tiber; Budapest=Danube; Prague=Vltava; Florence=Arno; Dublin=Liffey; Cologne=Rhine; Warsaw=Vistula; Lyon=Rhône; Hamburg=Elbe; Berlin=Spree; Kyiv=Dnipro; Seville=Guadalquivir; Lisbon=Tagus; Bordeaux=Garonne; Turin=Po
+Baghdad=Tigris; Cairo=Nile; Bangkok=Chao Phraya; Phnom Penh=Mekong; Shanghai=Huangpu; Kolkata=Hooghly; Seoul=Han; Agra=Yamuna; Varanasi=Ganges; Kinshasa=Congo
+New Orleans=Mississippi; Washington, D.C.=Potomac; Montreal=St Lawrence; Pittsburgh=Ohio
+@geo What is the highest mountain in {}?
+Scotland=Ben Nevis; Wales=Snowdon (Yr Wyddfa); England=Scafell Pike; Northern Ireland=Slieve Donard; the Republic of Ireland=Carrauntoohil; the Peak District=Kinder Scout; the Isle of Man=Snaefell
+Africa=Kilimanjaro; South America=Aconcagua; North America=Denali; Antarctica=Mount Vinson; New Zealand=Aoraki/Mount Cook; Japan=Mount Fuji; mainland Australia=Mount Kosciuszko; Turkey=Mount Ararat
+Spain=Teide; Greece=Mount Olympus; Germany=Zugspitze; Austria=Grossglockner; Morocco=Toubkal; Russia=Elbrus; Norway=Galdhøpiggen
+@geo What was {} formerly called?
+Sri Lanka=Ceylon; Thailand=Siam; Iran=Persia; Bangladesh=East Pakistan; Cambodia=Kampuchea; Taiwan=Formosa
+Zimbabwe=Rhodesia; Ethiopia=Abyssinia; Ghana=Gold Coast; Burkina Faso=Upper Volta; Benin=Dahomey; Zambia=Northern Rhodesia; Malawi=Nyasaland; Botswana=Bechuanaland; Lesotho=Basutoland
+Ho Chi Minh City=Saigon; Mumbai=Bombay; Chennai=Madras; Beijing=Peking; Jakarta=Batavia; Tokyo=Edo; Kolkata=Calcutta
+Istanbul=Constantinople; Oslo=Christiania; Volgograd=Stalingrad; New York=New Amsterdam; Toronto=York; Harare=Salisbury
+@geo Which county is {} in?
+Whitby=North Yorkshire; Skegness=Lincolnshire; Alnwick=Northumberland; Blackpool=Lancashire; Buxton=Derbyshire; Kendal=Cumbria; Barnard Castle=County Durham
+Stratford-upon-Avon=Warwickshire; Ironbridge=Shropshire; Chester=Cheshire; Stoke-on-Trent=Staffordshire; Ludlow=Shropshire; Cheltenham=Gloucestershire; Hereford=Herefordshire; Market Harborough=Leicestershire; Kettering=Northamptonshire
+Canterbury=Kent; Brighton=East Sussex; Southend-on-Sea=Essex; Winchester=Hampshire; Guildford=Surrey; Windsor=Berkshire; St Albans=Hertfordshire; Aylesbury=Buckinghamshire; Chichester=West Sussex; Luton=Bedfordshire; Henley-on-Thames=Oxfordshire
+Penzance=Cornwall; Torquay=Devon; Weymouth=Dorset; Glastonbury=Somerset; Salisbury=Wiltshire; Cromer=Norfolk; Lowestoft=Suffolk; Ely=Cambridgeshire; Great Yarmouth=Norfolk; Ilfracombe=Devon
+@geo Which UK city would you visit to see {}?
+the Cavern Club=Liverpool; the Shambles=York; the Royal Mile=Edinburgh; the Bullring=Birmingham; the Roman Baths=Bath; the Titanic Museum=Belfast; Brunel's SS Great Britain=Bristol; the Principality Stadium=Cardiff; the Kelvingrove Art Gallery=Glasgow; the National Football Museum=Manchester; the Mary Rose=Portsmouth; the Bodleian Library=Oxford; the Fitzwilliam Museum=Cambridge; Ye Olde Trip to Jerusalem pub=Nottingham; the V&A museum on the River Tay=Dundee; the Royal Armouries=Leeds; the Mappa Mundi=Hereford
+@geo What are people from {} known as?
+Liverpool=Scousers; Newcastle=Geordies; Sunderland=Mackems; Birmingham=Brummies; Manchester=Mancunians; Glasgow=Glaswegians; Aberdeen=Aberdonians; Middlesbrough=Smoggies; Hartlepool=Monkey Hangers; Leeds=Loiners; the Isle of Man=Manx
+@geo Which country does the car maker {} come from?
+Škoda=Czechia; SEAT=Spain; Volvo=Sweden; Dacia=Romania; Hyundai=South Korea; Tata=India; Subaru=Japan; Peugeot=France; Lancia=Italy; Opel=Germany; Proton=Malaysia; BYD=China; Holden=Australia; Lada=Russia; Lotus=England
+@foo Which country does {} come from?
+paella=Spain; moussaka=Greece; goulash=Hungary; fondue=Switzerland; pierogi=Poland; ratatouille=France; stollen=Germany; Wiener schnitzel=Austria; the pastel de nata=Portugal; risotto=Italy; the İskender kebab=Turkey; colcannon=Ireland; gravlax=Sweden
+sushi=Japan; kimchi=South Korea; pad thai=Thailand; pho=Vietnam; rendang=Indonesia; Peking duck=China; biryani=India; the national dish adobo=Philippines; momo dumplings=Nepal; amok trey, a steamed fish curry,=Cambodia
+ceviche=Peru; poutine=Canada; jerk chicken=Jamaica; feijoada=Brazil; mole poblano=Mexico; biltong=South Africa; the tagine=Morocco; injera=Ethiopia; clam chowder=USA; the Anzac biscuit=Australia; arepas=Venezuela; the drink mate, served in a gourd,=Argentina; ropa vieja=Cuba
+Gouda=Netherlands; feta=Greece; Manchego=Spain; Camembert=France; Emmental=Switzerland; Jarlsberg=Norway; Havarti=Denmark; Pecorino=Italy; halloumi=Cyprus; Caerphilly=Wales; Wensleydale=England
+the beer Carlsberg=Denmark; the beer Heineken=Netherlands; the beer Peroni=Italy; the beer Kingfisher=India; the beer Asahi=Japan; the beer Tiger=Singapore; the beer Tsingtao=China; the beer Red Stripe=Jamaica; the beer Corona=Mexico; the beer Pilsner Urquell=Czechia; the beer San Miguel=Philippines; the beer Efes=Turkey
+@foo What is the main ingredient of {}?
+guacamole=Avocado; hummus=Chickpeas; tofu=Soya beans; sauerkraut=Cabbage; baba ganoush=Aubergine; tzatziki=Yoghurt; polenta=Maize; dal makhani=Lentils; tapenade=Olives; marzipan=Almonds; tahini=Sesame seeds; borscht=Beetroot; saag=Spinach; gnocchi=Potato; Bombay duck=Fish; laverbread=Seaweed
+@foo Which spirit is the base of a {}?
+Daiquiri=Rum; Margarita=Tequila; Cosmopolitan=Vodka; Old Fashioned=Whiskey; Sidecar=Brandy; Negroni=Gin
+Mojito=Rum; Paloma=Tequila; Bloody Mary=Vodka; Manhattan=Whiskey; Brandy Alexander=Brandy; Tom Collins=Gin
+Piña Colada=Rum; Tequila Sunrise=Tequila; Moscow Mule=Vodka; Whisky Sour=Whiskey; Singapore Sling=Gin; White Russian=Vodka; Bramble=Gin; Dark 'n' Stormy=Rum; Mint Julep=Whiskey; Pisco Sour=Pisco; Caipirinha=Cachaça
+@foo What do Americans call {}?
+an aubergine=Eggplant; a courgette=Zucchini; coriander=Cilantro; rocket=Arugula; a swede=Rutabaga; a beetroot=Beet; a spring onion=Scallion
+candyfloss=Cotton candy; crisps=Potato chips; biscuits=Cookies; icing sugar=Powdered sugar; jam=Jelly; an ice lolly=Popsicle; treacle=Molasses; a fizzy drink=Soda
+@foo What shape is the pasta {}?
+farfalle=Bow ties; conchiglie=Shells; fusilli=Spirals; orecchiette=Little ears; ditalini=Small tubes; stelline=Little stars; rotelle=Wheels; tagliatelle=Flat ribbons
+@spo Which football club plays at {}?
+Anfield=Liverpool; Old Trafford=Manchester United; St James' Park=Newcastle United; Villa Park=Aston Villa; Stamford Bridge=Chelsea; Craven Cottage=Fulham; Selhurst Park=Crystal Palace; Molineux=Wolverhampton Wanderers; Elland Road=Leeds United; the City Ground=Nottingham Forest; the Emirates Stadium=Arsenal; the Etihad Stadium=Manchester City
+Hillsborough=Sheffield Wednesday; Bramall Lane=Sheffield United; Carrow Road=Norwich City; Portman Road=Ipswich Town; Ewood Park=Blackburn Rovers; Turf Moor=Burnley; The Hawthorns=West Bromwich Albion; Fratton Park=Portsmouth; St Mary's=Southampton; The Valley=Charlton Athletic; The Den=Millwall; Ashton Gate=Bristol City; Deepdale=Preston North End; the Stadium of Light=Sunderland; the Riverside Stadium=Middlesbrough; Home Park=Plymouth Argyle; Loftus Road=Queens Park Rangers; Pride Park=Derby County
+Celtic Park=Celtic; Ibrox=Rangers; Tynecastle=Hearts; Easter Road=Hibernian; Pittodrie=Aberdeen; Tannadice=Dundee United; Rugby Park=Kilmarnock; Fir Park=Motherwell
+the Camp Nou=Barcelona; the Bernabéu=Real Madrid; the Allianz Arena=Bayern Munich; Signal Iduna Park=Borussia Dortmund; the Parc des Princes=Paris Saint-Germain; the Johan Cruyff Arena=Ajax; the Estádio da Luz=Benfica
+@spo Which football club is nicknamed {}?
+the Toffees=Everton; the Gunners=Arsenal; the Hammers=West Ham United; the Cherries=Bournemouth; the Seagulls=Brighton & Hove Albion; the Foxes=Leicester City; the Hornets=Watford; the Potters=Stoke City; the Black Cats=Sunderland; the Rams=Derby County; the Owls=Sheffield Wednesday; the Canaries=Norwich City; the Villans=Aston Villa
+the Tykes=Barnsley; the Shrimpers=Southend United; the Mariners=Grimsby Town; the Addicks=Charlton Athletic; the Pilgrims=Plymouth Argyle; the Chairboys=Wycombe Wanderers; the Cobblers=Northampton Town; the Baggies=West Bromwich Albion; the Railwaymen=Crewe Alexandra; the Millers=Rotherham United; the Grecians=Exeter City; the Tractor Boys=Ipswich Town
+@spo In which sport would you hear the term {}?
+googly=Cricket; birdie=Golf; scrum=Rugby; love-fifteen=Tennis; en garde=Fencing; double top=Darts; coxswain=Rowing; slam dunk=Basketball
+maximum break=Snooker; spare=Ten-pin bowling; pommel horse=Gymnastics; peloton=Cycling; wedeln=Skiing; bully-off=Hockey; Fosbury flop=High jump; half nelson=Wrestling; chukka=Polo; icing=Ice hockey; piaffe=Dressage; gybe=Sailing
+silly mid-off=Cricket; albatross=Golf; line-out=Rugby; southpaw=Boxing; ollie=Skateboarding; belay=Climbing; ippon=Judo; triple axel=Figure skating; bonspiel=Curling; goal attack=Netball
+@spo In which sport do teams or players compete for the {}?
+Ryder Cup=Golf; Ashes=Cricket; Davis Cup=Tennis; Stanley Cup=Ice hockey; Webb Ellis Cup=Rugby union; America's Cup=Sailing; Thomas Cup=Badminton; Lonsdale Belt=Boxing; Solheim Cup=Golf; Calcutta Cup=Rugby union; Jules Rimet Trophy=Football; Swaythling Cup=Table tennis; Vince Lombardi Trophy=American football; Yellow Jersey=Cycling; Harry Sunderland Trophy=Rugby league
+@spo Which sport is associated with {}?
+Silverstone=Motor racing; Aintree=Horse racing; Henley=Rowing; Cowes=Sailing; the Crucible Theatre=Snooker; Flushing Meadows=Tennis; Lord's=Cricket; Augusta=Golf; Twickenham=Rugby union; Badminton House=Horse trials; Bisley=Shooting; the Isle of Man TT=Motorcycling
+@spo Which country did {} represent?
+Pelé=Brazil; Diego Maradona=Argentina; Johan Cruyff=Netherlands; Eusébio=Portugal; Ferenc Puskás=Hungary; Zinedine Zidane=France; Franz Beckenbauer=Germany; George Best=Northern Ireland; Kenny Dalglish=Scotland; Ian Rush=Wales; Hristo Stoichkov=Bulgaria; Gheorghe Hagi=Romania; Peter Schmeichel=Denmark; Lev Yashin=Soviet Union
+Björn Borg=Sweden; Rafael Nadal=Spain; Roger Federer=Switzerland; Novak Djokovic=Serbia; Goran Ivanišević=Croatia; Pat Rafter=Australia; Pete Sampras=USA; Boris Becker=Germany; Justine Henin=Belgium; Usain Bolt=Jamaica; Haile Gebrselassie=Ethiopia; David Rudisha=Kenya; Paavo Nurmi=Finland
+@spo How many players does each side have in play in {}?
+rugby union=15; rugby league=13; football=11; netball=7; basketball=5; ice hockey=6; volleyball=6; polo=4; baseball=9; Gaelic football=15; water polo=7
+@spo Where were the Summer Olympics held in {}?
+1896=Athens; 1908=London; 1936=Berlin; 1952=Helsinki; 1956=Melbourne; 1960=Rome; 1964=Tokyo; 1968=Mexico City; 1972=Munich; 1976=Montreal; 1980=Moscow; 1984=Los Angeles; 1988=Seoul; 1992=Barcelona; 2000=Sydney; 2008=Beijing; 2016=Rio de Janeiro; 1928=Amsterdam; 1920=Antwerp
+@spo Which country won the men's football World Cup in {}?
+1930=Uruguay; 1966=England; 1970=Brazil; 1974=West Germany; 1978=Argentina; 1982=Italy; 1998=France; 2010=Spain; 1950=Uruguay; 1938=Italy; 1958=Brazil; 1986=Argentina; 2014=Germany; 2018=France; 2022=Argentina

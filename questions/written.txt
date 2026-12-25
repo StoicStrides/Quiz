@@ -1,0 +1,277 @@
+# category | question | right answer | three wrong answers
+geo|How many nations make up the United Kingdom?|4|2 / 3 / 5
+geo|What is the longest river in the UK?|Severn|Thames / Trent / Tay
+geo|What is the largest lake in England?|Windermere|Ullswater / Derwentwater / Coniston Water
+geo|Which is the largest lake in the UK by area?|Lough Neagh|Loch Lomond / Loch Ness / Windermere
+geo|Which is the smallest country in the world?|Vatican City|Monaco / San Marino / Liechtenstein
+geo|Which is the largest country in the world by area?|Russia|Canada / China / USA
+geo|Which is the largest ocean?|Pacific|Atlantic / Indian / Arctic
+geo|What is the most northerly point of the British mainland?|Dunnet Head|John o' Groats / Cape Wrath / Duncansby Head
+geo|Which island is known as the Emerald Isle?|Ireland|Isle of Wight / Anglesey / Jersey
+geo|Which strait separates Anglesey from mainland Wales?|Menai Strait|The Solent / Pentland Firth / North Channel
+geo|Which body of water separates the Isle of Wight from mainland England?|The Solent|The Wash / Menai Strait / Morecambe Bay
+geo|Which national park contains Snowdon?|Eryri (Snowdonia)|Pembrokeshire Coast / Bannau Brycheiniog / Dartmoor
+geo|Which cathedral is known for its Whispering Gallery?|St Paul's|York Minster / Lincoln / Durham
+geo|Which motorway circles London?|M25|M1 / M4 / M60
+geo|Which motorway links London and Leeds?|M1|M4 / M5 / M40
+geo|What is the southernmost point of mainland Great Britain?|Lizard Point|Land's End / Beachy Head / Portland Bill
+geo|Which of the Channel Islands is the largest?|Jersey|Guernsey / Alderney / Sark
+geo|On which island are Tobermory's colourful harbour houses?|Mull|Skye / Arran / Islay
+geo|Which Scottish city is known as the Granite City?|Aberdeen|Dundee / Inverness / Perth
+geo|Which US state is the largest by area?|Alaska|Texas / California / Montana
+geo|How many states are there in the USA?|50|48 / 51 / 52
+geo|Which two colours are on the flag of Ukraine?|Blue and yellow|Red and white / Green and yellow / Blue and white
+geo|Which country's flag has a red maple leaf?|Canada|Lebanon / Denmark / Austria
+geo|Which country's flag has a cedar tree?|Lebanon|Cyprus / Jordan / Syria
+geo|Which country's flag is not a rectangle or square?|Nepal|Bhutan / Qatar / Switzerland
+geo|Which country's flag shows a white cross on a red background and is said to be the oldest still in use?|Denmark|Norway / Switzerland / England
+geo|Which line of latitude is at 0 degrees?|The Equator|The Tropic of Cancer / The Prime Meridian / The Arctic Circle
+geo|Which part of London does the Prime Meridian pass through?|Greenwich|Camden / Westminster / Wimbledon
+geo|Which country has the most natural lakes?|Canada|Finland / Russia / Sweden
+geo|Which desert covers much of northern Africa?|Sahara|Kalahari / Gobi / Namib
+geo|What is the longest mountain range on land?|Andes|Himalayas / Rockies / Alps
+geo|Which two countries share the island of Hispaniola?|Haiti and the Dominican Republic|Cuba and Jamaica / Trinidad and Tobago / St Kitts and Nevis
+geo|Which European country is shaped like a boot?|Italy|Greece / Croatia / Portugal
+geo|Which canal links the Atlantic and Pacific Oceans?|Panama Canal|Suez Canal / Kiel Canal / Corinth Canal
+geo|Which sea lies between Great Britain and Ireland?|Irish Sea|North Sea / Celtic Sea / Norwegian Sea
+geo|What is the deepest known part of the ocean?|Mariana Trench|Puerto Rico Trench / Java Trench / Tonga Trench
+geo|Which English county is known as the Garden of England?|Kent|Surrey / Devon / Norfolk
+geo|Which Welsh city is the UK's smallest by population?|St Davids|St Asaph / Bangor / Wrexham
+geo|Which street is the most expensive on a British Monopoly board?|Mayfair|Park Lane / Bond Street / Oxford Street
+gen|What colour are Old Kent Road and Whitechapel Road on a British Monopoly board?|Brown|Light blue / Pink / Red
+gen|How many sides does a 50p coin have?|7|5 / 6 / 8
+gen|How many sides does a modern £1 coin have?|12|8 / 10 / 14
+gen|How many pennies were there in a pre-decimal pound?|240|100 / 120 / 144
+gen|How many shillings were in a pre-decimal pound?|20|12 / 10 / 24
+gen|How many pounds are in a stone?|14|12 / 16 / 20
+gen|How many yards are in a mile?|1,760|1,000 / 1,540 / 2,000
+gen|How many pints are in a gallon?|8|4 / 6 / 10
+gen|How many letters does the English alphabet have?|26|24 / 25 / 28
+gen|Which letter is worth 10 points in Scrabble, as well as Z?|Q|X / J / K
+gen|How many tiles does each player start with in Scrabble?|7|5 / 6 / 8
+gen|How many squares are on a chessboard?|64|49 / 72 / 100
+gen|Which chess piece can only move diagonally?|Bishop|Rook / Knight / King
+gen|How many dots are there on a standard dice?|21|18 / 24 / 20
+gen|What do opposite sides of a standard dice add up to?|7|6 / 8 / 9
+gen|How many cards are in a standard pack without jokers?|52|48 / 50 / 54
+gen|How many zeros are in a million?|6|5 / 7 / 9
+gen|What is the Roman numeral for 50?|L|C / D / X
+gen|What is the Roman numeral for 500?|D|C / L / M
+gen|What is the next prime number after 7?|11|9 / 10 / 13
+gen|What is 12 squared?|144|124 / 132 / 156
+gen|How many degrees are in a circle?|360|180 / 270 / 400
+gen|How many sides does a heptagon have?|7|6 / 8 / 9
+gen|How many years are in a millennium?|1,000|100 / 500 / 10,000
+gen|Which day of the week is named after Thor?|Thursday|Tuesday / Wednesday / Friday
+gen|Which planet is Saturday named after?|Saturn|Jupiter / Venus / Mars
+gen|Which month is named after Julius Caesar?|July|June / August / January
+gen|What is the traditional colour of a London bus?|Red|Green / Blue / Yellow
+gen|Which newspaper is printed on pink paper?|Financial Times|The Guardian / The Times / Daily Express
+gen|What does the P stand for in MP?|Parliament|Politics / Party / People
+gen|What does DIY stand for?|Do it yourself|Done in years / Design is yours / Decorate it yourself
+gen|What does PDF stand for?|Portable Document Format|Printed Data File / Personal Document Folder / Public Digital Form
+gen|Which other number reaches the emergency services in the UK, besides 999?|112|101 / 111 / 118
+gen|Which charity's volunteers crew lifeboats around the UK?|RNLI|RSPB / RNIB / RSPCA
+gen|Which British award for bravery is the highest for civilians?|George Cross|Victoria Cross / Military Cross / Distinguished Service Order
+gen|What colour is the cross on the flag of England?|Red|Blue / White / Gold
+gen|What is the national flower of England?|Rose|Daffodil / Thistle / Tulip
+gen|What is the national animal of Scotland?|Unicorn|Lion / Stag / Dragon
+gen|Which bird is said to protect the Tower of London?|Raven|Magpie / Owl / Falcon
+gen|What are the guards at the Tower of London nicknamed?|Beefeaters|Redcoats / Bearskins / Bobbies
+gen|What is the name of the clock tower that houses Big Ben?|Elizabeth Tower|Victoria Tower / St Stephen's Spire / Parliament Tower
+gen|What is Big Ben?|A bell|A clock face / A bridge / A lift
+gen|On which street does the UK Prime Minister officially live?|Downing Street|Whitehall / Baker Street / Fleet Street
+gen|What is the ground floor called in American English?|First floor|Basement / Street floor / Zero floor
+gen|What do Americans call the boot of a car?|Trunk|Hood / Fender / Stash
+gen|What do Americans call a nappy?|Diaper|Napkin / Pacifier / Onesie
+gen|What do Americans call a tap?|Faucet|Spout / Valve / Sprinkler
+his|How many wives did Henry VIII have?|6|5 / 7 / 8
+his|Which of Henry VIII's wives was the first to be beheaded?|Anne Boleyn|Catherine Howard / Jane Seymour / Catherine of Aragon
+his|Which wife of Henry VIII outlived him as queen?|Catherine Parr|Anne Boleyn / Jane Seymour / Catherine Howard
+his|What was the name of Henry VIII's flagship that sank in 1545?|Mary Rose|Golden Hind / Victory / Ark Royal
+his|Which ship took Nelson to victory at Trafalgar?|HMS Victory|HMS Belfast / HMS Warrior / HMS Beagle
+his|Which ship did Francis Drake sail around the world?|Golden Hind|Mayflower / Mary Rose / Discovery
+his|Which ship carried Captain Cook on his first Pacific voyage?|Endeavour|Bounty / Beagle / Endurance
+his|Which ship was Shackleton's, crushed by Antarctic ice in 1915?|Endurance|Discovery / Terra Nova / Nimrod
+his|Which Roman emperor ordered a wall across northern England?|Hadrian|Nero / Claudius / Trajan
+his|Under which emperor did the Romans invade Britain in AD 43?|Claudius|Julius Caesar / Hadrian / Augustus
+his|Which queen led the Iceni against the Romans?|Boudica|Cartimandua / Matilda / Eleanor
+his|Which king is said to have burnt the cakes?|Alfred the Great|Canute / Harold / Ethelred the Unready
+his|Which king is said to have ordered back the tide?|Canute|Alfred the Great / John / Offa
+his|Who was king of England at the start of the Battle of Hastings?|Harold Godwinson|William the Conqueror / Edward the Confessor / Harald Hardrada
+his|What survey of England did William the Conqueror order in 1085?|Domesday Book|Magna Carta / Bayeux Tapestry / Doom Roll
+his|Which king's skeleton was found under a Leicester car park in 2012?|Richard III|Henry I / Edward II / John
+his|Who led the Roundheads and became Lord Protector?|Oliver Cromwell|Thomas Fairfax / Guy Fawkes / John Pym
+his|Who was the leader of the Gunpowder Plot?|Robert Catesby|Guy Fawkes / Thomas Percy / Francis Tresham
+his|On which street did the Great Fire of London begin?|Pudding Lane|Drury Lane / Fleet Street / Cheapside
+his|Which century was Shakespeare born in?|16th|15th / 17th / 18th
+his|Which steam locomotive won the Rainhill Trials in 1829?|Rocket|Locomotion / Sans Pareil / Puffing Billy
+his|Which locomotive set the world steam speed record in 1938?|Mallard|Flying Scotsman / Tornado / Rocket
+his|Where did the Tolpuddle Martyrs come from?|Dorset|Devon / Kent / Norfolk
+his|Which country gave the Statue of Liberty to the USA?|France|Britain / Italy / Spain
+his|Who was the ancient Egyptian god with a jackal's head?|Anubis|Horus / Ra / Osiris
+his|Which stone helped scholars read Egyptian hieroglyphs?|Rosetta Stone|Blarney Stone / Stone of Scone / Moabite Stone
+his|Which volcano destroyed Pompeii?|Vesuvius|Etna / Stromboli / Santorini
+his|Which country did the Vikings who settled Iceland mainly come from?|Norway|Denmark / Finland / Germany
+his|Who cracked Enigma-coded messages at Bletchley Park and is shown on the £50 note?|Alan Turing|Barnes Wallis / Frank Whittle / John Logie Baird
+his|Who designed the bouncing bomb?|Barnes Wallis|R. J. Mitchell / Alan Turing / Christopher Cockerell
+his|Who designed the Spitfire?|R. J. Mitchell|Sydney Camm / Frank Whittle / Geoffrey de Havilland
+his|What was the evacuation of Dunkirk codenamed?|Operation Dynamo|Operation Overlord / Operation Market Garden / Operation Sea Lion
+his|What was the codename for the D-Day landings campaign in Normandy?|Operation Overlord|Operation Dynamo / Operation Torch / Operation Barbarossa
+his|Which empire was ruled by Genghis Khan?|Mongol Empire|Ottoman Empire / Persian Empire / Mughal Empire
+his|Who was the last Tsar of Russia?|Nicholas II|Alexander III / Peter the Great / Ivan IV
+sci|How many bones does an adult human usually have?|206|196 / 216 / 256
+sci|What is the largest organ of the human body?|Skin|Liver / Lungs / Brain
+sci|What is the smallest bone in the human body?|Stapes|Incus / Patella / Coccyx
+sci|How many chambers does the human heart have?|4|2 / 3 / 6
+sci|How many teeth does a full adult set have?|32|28 / 30 / 36
+sci|Which vitamin does the skin make in sunlight?|Vitamin D|Vitamin C / Vitamin A / Vitamin K
+sci|What gas do plants take in for photosynthesis?|Carbon dioxide|Oxygen / Nitrogen / Hydrogen
+sci|Which gas makes up most of Earth's atmosphere?|Nitrogen|Oxygen / Carbon dioxide / Argon
+sci|What is the hardest natural substance?|Diamond|Quartz / Granite / Topaz
+sci|What is the chemical name for table salt?|Sodium chloride|Potassium chloride / Calcium carbonate / Sodium nitrate
+sci|Which metal is liquid at room temperature?|Mercury|Lead / Tin / Aluminium
+sci|What is steel mainly made from?|Iron|Copper / Aluminium / Tin
+sci|Bronze is mainly copper mixed with which metal?|Tin|Zinc / Lead / Nickel
+sci|Brass is mainly copper mixed with which metal?|Zinc|Tin / Iron / Silver
+sci|What is the lightest element?|Hydrogen|Helium / Lithium / Oxygen
+sci|At what temperature are Celsius and Fahrenheit the same?|-40|0 / -10 / -100
+sci|How many planets are in the Solar System?|8|7 / 9 / 10
+sci|Which planet has the shortest day?|Jupiter|Earth / Mars / Mercury
+sci|What do we call a scientist who studies rocks?|Geologist|Zoologist / Botanist / Astrologer
+sci|What is the powerhouse of the cell?|Mitochondrion|Nucleus / Ribosome / Vacuole
+sci|What does DNA stand for?|Deoxyribonucleic acid|Dinitrogen acid / Dual nucleic acid / Dextrose nucleic acid
+sci|What was the name of the first cloned sheep?|Dolly|Molly / Polly / Shaun
+sci|Which colour of light has the longest wavelength?|Red|Blue / Green / Violet
+sci|What colour do you get by mixing blue and yellow paint?|Green|Purple / Orange / Brown
+sci|What are the three primary colours of light?|Red, green and blue|Red, yellow and blue / Cyan, magenta and yellow / Red, white and blue
+sci|How many hearts does an octopus have?|3|1 / 2 / 8
+nat|What is the only mammal that can truly fly?|Bat|Flying squirrel / Sugar glider / Flying lemur
+nat|What is the fastest land animal?|Cheetah|Lion / Pronghorn / Greyhound
+nat|What is the tallest animal?|Giraffe|Elephant / Ostrich / Moose
+nat|Which is the largest living bird?|Ostrich|Emu / Albatross / Condor
+nat|Which is the largest animal ever known?|Blue whale|African elephant / Megalodon / Sperm whale
+nat|Which is the largest big cat?|Tiger|Lion / Jaguar / Leopard
+nat|Which is the largest fish?|Whale shark|Great white shark / Basking shark / Manta ray
+nat|What is the UK's only venomous snake?|Adder|Grass snake / Smooth snake / Slow worm
+nat|What is the UK's smallest bird of prey?|Merlin|Kestrel / Hobby / Sparrowhawk
+nat|Which bird has the largest wingspan?|Wandering albatross|Golden eagle / Andean condor / Mute swan
+nat|Which bird lays its eggs in other birds' nests?|Cuckoo|Robin / Wren / Magpie
+nat|What do pandas mainly eat?|Bamboo|Eucalyptus / Fish / Grass
+nat|What colour is a polar bear's skin?|Black|Pink / White / Grey
+nat|Which two mammals lay eggs?|Platypus and echidna|Koala and wombat / Armadillo and sloth / Otter and beaver
+nat|How many legs does a lobster have, counting its claws?|10|6 / 8 / 12
+nat|What is a slow worm?|A legless lizard|A snake / An earthworm / An eel
+nat|On which of these continents do penguins not live in the wild?|Europe|Africa / South America / Antarctica
+nat|What is the national bird of New Zealand?|Kiwi|Kea / Emu / Takahē
+nat|What is the largest species of penguin?|Emperor|King / Macaroni / Gentoo
+nat|Which butterfly shares its name with a naval officer?|Red admiral|Painted lady / Peacock / Brimstone
+nat|What do bees collect from flowers to make honey?|Nectar|Sap / Dew / Resin
+art|Which Dickens novel is set in London and Paris during the French Revolution?|A Tale of Two Cities|Oliver Twist / Hard Times / Little Dorrit
+art|What is the name of the miser in A Christmas Carol?|Ebenezer Scrooge|Jacob Marley / Bob Cratchit / Uriah Heep
+art|Which boy asks for more in a Dickens novel?|Oliver Twist|David Copperfield / Pip / Tiny Tim
+art|In which town was William Shakespeare born?|Stratford-upon-Avon|Oxford / Canterbury / Warwick
+art|What is the name of the bear in The Jungle Book?|Baloo|Bagheera / Kaa / Shere Khan
+art|What is the name of the lion in Narnia?|Aslan|Simba / Mufasa / Reepicheep
+art|What is the name of Winnie-the-Pooh's gloomy donkey friend?|Eeyore|Piglet / Tigger / Roo
+art|What is Paddington's favourite sandwich filling?|Marmalade|Honey / Jam / Peanut butter
+art|From which country did Paddington come?|Peru|Chile / Brazil / Mexico
+art|What was Sherlock Holmes's address?|221B Baker Street|10 Downing Street / 4 Privet Drive / 32 Windsor Gardens
+art|Who is Sherlock Holmes's arch-enemy?|Professor Moriarty|Inspector Lestrade / Dr Watson / Count Fosco
+art|What was the name of Long John Silver's parrot?|Captain Flint|Polly / Captain Hook / Billy Bones
+art|How many lines does a sonnet have?|14|10 / 12 / 16
+art|How many syllables does a traditional haiku have in English?|17|14 / 15 / 21
+art|What is the art of paper folding called?|Origami|Ikebana / Kirigami / Calligraphy
+art|Which art gallery stands on the north side of Trafalgar Square?|National Gallery|Tate Modern / Royal Academy / Saatchi Gallery
+mus|How many keys on a full-size piano are black?|36|32 / 40 / 52
+mus|Which singers have the highest voices in a choir?|Sopranos|Altos / Tenors / Basses
+mus|Which ABBA song won the Eurovision Song Contest in 1974?|Waterloo|Dancing Queen / Fernando / Mamma Mia
+mus|Which act won Eurovision for the UK in 1997?|Katrina and the Waves|Bucks Fizz / Brotherhood of Man / Lulu
+mus|Which act won Eurovision for the UK in 1981?|Bucks Fizz|Brotherhood of Man / Sandie Shaw / Cliff Richard
+mus|Who won Eurovision for the UK in 1967?|Sandie Shaw|Lulu / Cilla Black / Dusty Springfield
+mus|Which Beatle was the drummer?|Ringo Starr|George Harrison / Paul McCartney / John Lennon
+mus|Who was the Beatles' first official drummer, replaced in 1962?|Pete Best|Stuart Sutcliffe / Ringo Starr / Keith Moon
+mus|Which Liverpool band had a hit with You'll Never Walk Alone in 1963?|Gerry and the Pacemakers|The Searchers / The Swinging Blue Jeans / The Merseybeats
+mus|Who sang Do They Know It's Christmas? in 1984?|Band Aid|Wham! / Live Aid / Slade
+mus|Which band had a Christmas hit with Merry Xmas Everybody?|Slade|Wizzard / Mud / T. Rex
+mus|Which band had a Christmas hit with I Wish It Could Be Christmas Everyday?|Wizzard|Slade / Mud / Showaddywaddy
+mus|Who sang Wuthering Heights in 1978?|Kate Bush|Debbie Harry / Suzi Quatro / Elkie Brooks
+mus|Which Spice Girl was known as Posh?|Victoria Adams|Geri Halliwell / Emma Bunton / Melanie Chisholm
+mus|Which instrument is Jools Holland best known for playing?|Piano|Saxophone / Trumpet / Drums
+mus|Which instrument did Jimi Hendrix play?|Guitar|Drums / Trumpet / Piano
+mus|Which jazz trumpeter was nicknamed Satchmo?|Louis Armstrong|Miles Davis / Dizzy Gillespie / Chet Baker
+mus|Which farm hosts the Glastonbury Festival?|Worthy Farm|Yeo Farm / Home Farm / Maggie's Farm
+scr|What is the name of the pub in Coronation Street?|Rovers Return|Queen Vic / The Woolpack / The Bull
+scr|What is the name of the pub in EastEnders?|Queen Vic|Rovers Return / The Woolpack / The Nag's Head
+scr|What is the name of the pub in Emmerdale?|The Woolpack|Rovers Return / The Feathers / The Bull
+scr|What is the name of the pub in Only Fools and Horses?|The Nag's Head|The Winchester / Queen Vic / The Archer
+scr|What is the name of Wallace's dog?|Gromit|Preston / Shaun / Feathers
+scr|What is Wallace's favourite cheese?|Wensleydale|Cheddar / Stilton / Brie
+scr|What is Doctor Who's time machine called?|TARDIS|DeLorean / Liberator / Red Dwarf
+scr|What colour is Doctor Who's TARDIS on the outside?|Blue|Red / Black / Green
+scr|What is the Daleks' home planet?|Skaro|Gallifrey / Mondas / Telos
+scr|Who was the first actor to play Doctor Who on television?|William Hartnell|Patrick Troughton / Jon Pertwee / Peter Cushing
+scr|What is the surname of the family at Downton Abbey?|Crawley|Bellamy / Bridgerton / Poldark
+scr|What is shown on a Blue Peter badge?|A sailing ship|An anchor / A lighthouse / A dog
+scr|Who was the first host of the UK's Who Wants to Be a Millionaire?|Chris Tarrant|Noel Edmonds / Jeremy Clarkson / Bruce Forsyth
+scr|Who was the original host of Countdown?|Richard Whiteley|Des Lynam / Jeff Stelling / Nick Hewer
+scr|Who was the first host of University Challenge?|Bamber Gascoigne|Jeremy Paxman / Magnus Magnusson / Robert Robinson
+scr|Who was the original host of Mastermind?|Magnus Magnusson|John Humphrys / Bamber Gascoigne / Clive Myrie
+scr|Which animated family lives next door to Ned Flanders?|The Simpsons|The Griffins / The Flintstones / The Jetsons
+scr|What is the name of the snowman in Frozen?|Olaf|Sven / Kristoff / Hans
+scr|What kind of fish is Nemo?|Clownfish|Angelfish / Goldfish / Pufferfish
+scr|What is the name of the cowboy in Toy Story?|Woody|Buzz / Jessie / Stinky Pete
+scr|Who was the first woman to play M in the James Bond films?|Judi Dench|Maggie Smith / Helen Mirren / Diana Rigg
+scr|Which Bond film was Daniel Craig's first?|Casino Royale|Skyfall / Quantum of Solace / Die Another Day
+scr|Which film won 11 Oscars and is about a doomed liner?|Titanic|The Poseidon Adventure / A Night to Remember / Dunkirk
+spo|How many players are in a cricket team?|11|9 / 10 / 12
+spo|How many balls are in a standard cricket over?|6|4 / 5 / 8
+spo|What is a maximum break in snooker, without any free balls?|147|140 / 150 / 180
+spo|What is the highest score with three darts?|180|170 / 150 / 501
+spo|What number is at the top of a dartboard?|20|1 / 12 / 5
+spo|How many points is the black ball worth in snooker?|7|5 / 6 / 8
+spo|How many points is the pink ball worth in snooker?|6|4 / 5 / 7
+spo|How many points is a try worth in rugby union?|5|3 / 4 / 7
+spo|How many points is a try worth in rugby league?|4|3 / 5 / 6
+spo|How long is a marathon, to the nearest mile?|26 miles|24 miles / 25 miles / 28 miles
+spo|How many rings are in the Olympic symbol?|5|4 / 6 / 7
+spo|How many events are in a decathlon?|10|7 / 8 / 12
+spo|How many events are in a heptathlon?|7|5 / 6 / 8
+spo|How many holes are on a standard golf course?|18|9 / 16 / 20
+spo|Which two universities compete in the Boat Race on the Thames?|Oxford and Cambridge|Durham and York / St Andrews and Edinburgh / Bristol and Bath
+spo|Which horse won the Grand National three times in the 1970s?|Red Rum|Desert Orchid / Shergar / Arkle
+spo|Who captained England to win the 1966 World Cup?|Bobby Moore|Bobby Charlton / Geoff Hurst / Gordon Banks
+spo|Who scored a hat-trick in the 1966 World Cup final?|Geoff Hurst|Bobby Charlton / Martin Peters / Jimmy Greaves
+spo|Who managed England to win the 1966 World Cup?|Alf Ramsey|Walter Winterbottom / Bobby Robson / Ron Greenwood
+spo|Who scored the winning drop goal in the 2003 Rugby World Cup final?|Jonny Wilkinson|Martin Johnson / Jason Robinson / Matt Dawson
+spo|Which British skaters scored perfect sixes with Boléro in 1984?|Torvill and Dean|Cousins and Curry / Kerr and Kerr / Bourne and Kraatz
+spo|What sport did Eddie the Eagle compete in?|Ski jumping|Bobsleigh / Speed skating / Luge
+spo|Which country invented the sport of judo?|Japan|China / South Korea / Thailand
+spo|Which colour flag ends a Formula One race?|Chequered|Red / Green / Yellow
+spo|Who wears the yellow jersey in the Tour de France?|The overall leader|The best climber / The best sprinter / The youngest rider
+foo|What is the main fruit in a traditional banoffee pie?|Banana|Apple / Orange / Coconut
+foo|What is a dried plum called?|Prune|Raisin / Sultana / Date
+foo|What is a raisin?|A dried grape|A dried plum / A dried cherry / A dried fig
+foo|Which nut is used to make marzipan?|Almond|Hazelnut / Walnut / Cashew
+foo|What fruit is cider made from?|Apples|Pears / Grapes / Plums
+foo|What fruit is perry made from?|Pears|Apples / Cherries / Peaches
+foo|Which vegetable is traditionally carved at Halloween in the UK today?|Pumpkin|Turnip / Cabbage / Marrow
+foo|Which spice is the most expensive by weight?|Saffron|Vanilla / Cinnamon / Nutmeg
+foo|What gives Earl Grey tea its flavour?|Bergamot|Lemon / Jasmine / Mint
+foo|Which town is famous for its cakes with a flaky case and currants, near Manchester?|Eccles|Bakewell / Chorley / Bury
+foo|Which Derbyshire town is famous for an almond tart or pudding?|Bakewell|Buxton / Matlock / Glossop
+foo|What meat is in a traditional shepherd's pie?|Lamb|Beef / Pork / Chicken
+foo|What meat is in a traditional cottage pie?|Beef|Lamb / Pork / Venison
+foo|What are pigs in blankets, in the UK?|Sausages wrapped in bacon|Ham in pastry / Pork in batter / Gammon and cheese
+foo|What is black pudding mainly made from?|Blood|Liver / Treacle / Mushrooms
+foo|What is toad in the hole?|Sausages in batter|Eggs in toast / Fish in pastry / Beef in gravy
+foo|What is haggis traditionally served with?|Neeps and tatties|Chips and peas / Rice and beans / Bread and dripping
+foo|Which country is Tokaji wine best known for coming from?|Hungary|Portugal / Austria / Italy
+foo|Which pulse is used to make mushy peas?|Marrowfat peas|Lentils / Chickpeas / Broad beans
+foo|What is the hottest part of a chilli?|The white pith|The skin / The stalk / The tip
+foo|Which scale measures the heat of chillies?|Scoville scale|Richter scale / Beaufort scale / Mohs scale
+foo|What are the two main ingredients of a classic meringue?|Egg whites and sugar|Egg yolks and cream / Flour and butter / Milk and sugar
+foo|How many Michelin stars is the top rating for a restaurant?|3|4 / 5 / 10
+foo|Which cheese is traditionally used in a Greek salad?|Feta|Halloumi / Mozzarella / Ricotta
+foo|Which cheese is traditionally used on a Margherita pizza?|Mozzarella|Cheddar / Parmesan / Feta
+foo|What colour is the wrapper of a Dairy Milk bar?|Purple|Red / Blue / Gold

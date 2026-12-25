@@ -1,0 +1,102 @@
+package app.quid
+
+import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import app.quid.core.Category
+import app.quid.core.Move
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** Plays with the real question packs, and starts Quid again to see what it kept. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ModelTest {
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private fun open() = QuidModel(app, Dispatchers.Unconfined).also { shadowOf(Looper.getMainLooper()).idle(); assertTrue(it.ready) }
+
+    private fun QuidModel.playThrough(): List<String> {
+        start()
+        val ids = game!!.questions.map { it.question.id }
+        while (!game!!.over) {
+            play(Move.Answer(QuidModel.ME, game!!.asked.right))
+            play(Move.Next)
+        }
+        return ids
+    }
+
+    @Test fun `no question comes back, even after closing Quid`() {
+        val total = open().unseen
+        val seen = HashSet<String>()
+        repeat(5) {
+            val quid = open()
+            quid.choose(quid.choices.copy(count = 30))
+            val ids = quid.playThrough()
+            assertEquals(30, quid.game!!.score(QuidModel.ME))
+            assertTrue("repeated", ids.none { it in seen })
+            seen += ids
+            assertEquals(total - seen.size, open().unseen)
+        }
+    }
+
+    @Test fun `only questions that were shown count as seen`() {
+        val quid = open()
+        val total = quid.unseen
+        quid.start()
+        quid.play(Move.Pass(QuidModel.ME))
+        quid.play(Move.Next)
+        quid.leave()
+        assertNull(quid.game)
+        assertEquals(total - 2, quid.unseen)
+        quid.forgetSeen()
+        assertEquals(total, open().unseen)
+    }
+
+    @Test fun `the choices are kept and used`() {
+        open().choose(Choices(20, 0, setOf(Category.FOOD, Category.SPORT), extra = true))
+        val quid = open()
+        assertEquals(Choices(20, 0, setOf(Category.FOOD, Category.SPORT), extra = true), quid.choices)
+        quid.start()
+        assertEquals(20, quid.game!!.questions.size)
+        assertNull(quid.game!!.limitMs)
+        assertTrue(quid.game!!.questions.all { it.question.category in quid.choices.categories })
+    }
+
+    @Test fun `a removed question stays away until it's put back`() {
+        val quid = open()
+        val total = quid.unseen
+        quid.start()
+        val bad = quid.game!!.asked.question
+        quid.leave()
+        quid.forgetSeen()
+        quid.setRemoved(bad.id, true)
+        val again = open()
+        assertEquals(total - 1, again.unseen)
+        assertTrue(bad.text in again.removedAsText())
+        again.restoreRemoved()
+        assertEquals(total, open().unseen)
+    }
+
+    @Test fun `unchecked questions are only used when asked for`() {
+        val quid = open()
+        assertFalse(quid.choices.extra)
+        assertEquals(quid.checkedCount, quid.unseen)
+        quid.choose(quid.choices.copy(extra = true))
+        assertEquals(quid.checkedCount + quid.extraCount, quid.unseen)
+    }
+
+    @Test fun `Quid can't go online`() {
+        assertEquals(PackageManager.PERMISSION_DENIED, app.checkSelfPermission(android.Manifest.permission.INTERNET))
+        assertNotNull(app.packageManager)
+    }
+}
