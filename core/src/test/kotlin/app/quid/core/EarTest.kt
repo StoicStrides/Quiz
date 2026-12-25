@@ -29,6 +29,59 @@ class EarTest {
         assertTrue("$wrong", wrong <= all.size * 0.01)
     }
 
+    @Test fun `an answer is found anywhere in a sentence`() {
+        val cities = choice("Paris", "Rome", "Madrid", "Berlin")
+        val bands = choice("The Rolling Stones", "The Who", "Fleetwood Mac", "Bob Dylan")
+        fun both(asked: Asked, said: String) = hear(asked, said.uppercase(), said)
+        for ((said, n) in listOf(
+            "Ooh, I reckon it's probably Paris to be honest" to 0, "I'm not sure but I'd say Madrid" to 2, "that's got to be Berlin hasn't it" to 3, "I don't know, is it Rome?" to 1,
+            "Paris. No, wait, Rome" to 1, "Paris, actually Berlin" to 3, "It's not Paris, I think it's Madrid" to 2, "It can't be Rome so I'll say Paris" to 0,
+            "I'll go for number three please" to 2, "I think it's the second one" to 1, "it's definitely the last one, number four" to 3, "we went to Berlin last year so Berlin" to 3,
+            "it isn't Paris and it isn't Rome and it's not Berlin" to 2, "hang on, let me think, um, Rome" to 1, "my wife says Madrid" to 2,
+        )) assertEquals(said, pick(n), both(cities, said))
+        for ((said, n) in listOf("I love this one, it's the Rolling Stones" to 0, "that's Dylan, surely" to 3, "was it fleetwood mac maybe" to 2, "oh that's Bob Dylan that is" to 3)) assertEquals(said, pick(n), both(bands, said))
+        assertEquals("two minds", Heard.Perhaps(Reply.Pick(1), "Rome"), both(cities, "it's either Paris or Rome"))
+        // Everyday words that happen to be answers need to be said on their own.
+        assertEquals(Heard.Unclear, both(bands, "who wants another mince pie"))
+        assertEquals(pick(1), both(bands, "the who"))
+        for (chat in listOf("can you pass the gravy", "shall we get a takeaway later", "I went to the shops with your mum", "turn that down a bit would you", "there were two of them", "who's got the remote", "is anybody still hungry", "she said she'd be back by four", "that was a lovely dinner", "put the kettle on love"))
+            assertEquals(chat, Heard.Unclear, both(cities, chat))
+    }
+
+    @Test fun `it waits for the end of a sentence`() {
+        val cities = choice("Paris", "Rome", "Madrid", "Berlin")
+        for (start in listOf("Um", "ooh I think it's", "hang on", "it's the", "let me think", "I know this one", "oh is it", "I'm going to say")) assertEquals(start, Heard.Thinking, hear(cities, start.uppercase(), start))
+        assertEquals(Heard.Thinking, hear(typed("Charles Dickens"), "I THINK IT WAS", "I think it was"))
+    }
+
+    @Test fun `commands work inside sentences`() {
+        val cities = choice("Paris", "Rome", "Madrid", "Berlin")
+        for ((said, command) in listOf(
+            "I haven't got a clue mate" to Command.PASS, "honestly I've no idea" to Command.PASS, "I think I'll pass on that" to Command.PASS, "let's skip this one" to Command.PASS, "I really don't know this" to Command.PASS,
+            "sorry can you say that again please" to Command.REPEAT, "what were the options" to Command.REPEAT, "I missed that" to Command.REPEAT, "could you repeat the question" to Command.REPEAT,
+            "so what's my score at the moment" to Command.SCORE, "I want to stop the game now" to Command.STOP,
+        )) assertEquals(said, Heard.Do(command), hear(cities, said.uppercase(), said))
+        assertEquals(Heard.Do(Command.YES), hear(cities, "YES THAT'S RIGHT", "yes that's right"))
+        assertEquals(Heard.Do(Command.NEXT), hear(null, "OKAY NEXT QUESTION THEN", "okay next question then"))
+    }
+
+    @Test fun `every way of answering takes sentences`() {
+        val q = Question("x", Category.HISTORY, null, Level.EASY, "?", "1912", listOf("1905", "1920", "1899"))
+        val truth = Asked(q, listOf("True", "False"), Form.TRUTH, claim = "1912")
+        for ((said, n) in listOf("I'd say that's true" to 0, "no that's not true" to 1, "I think that's false" to 1, "that can't be right" to 1, "yeah that sounds right to me" to 0, "that's definitely wrong" to 1)) assertEquals(said, pick(n), hear(truth, said.uppercase(), said))
+        assertFalse(hear(truth, "TRUE OR FALSE", "true or false") is Heard.Answer)
+        val slide = Asked(q, emptyList(), Form.SLIDE, range = 1880..1940)
+        for ((said, n) in listOf("it was around nineteen twelve I think" to 1912, "nineteen ten, no, nineteen eleven" to 1911, "the first world war started in nineteen fourteen so I'd say nineteen fourteen" to 1914)) assertEquals(said, Heard.Answer(Reply.Number(n)), hear(slide, said.uppercase(), said))
+        val kings = Asked(Question("y", Category.HISTORY, null, Level.EASY, "?", "", emptyList(), setOf(Form.ORDER), items = listOf("Henry V", "Elizabeth I", "Charles II", "George I")), listOf("Charles II", "Henry V", "George I", "Elizabeth I"), Form.ORDER)
+        val right = Heard.Answer(Reply.Places(listOf(1, 3, 0, 2)))
+        assertEquals(right, hear(kings, "TWO THEN FOUR THEN ONE AND THEN THREE", ""))
+        assertEquals(right, hear(kings, "I THINK IT'S TWO FOUR ONE AND THREE", ""))
+        assertEquals(right, hear(kings, "", "Henry the Fifth, then Elizabeth the First, Charles the Second and George the First"))
+        for (said in listOf("ooh I think that was Charles Dickens wasn't it", "Dickens, I reckon", "Hardy. No, Dickens", "is it Austen or Dickens", "that's the bloke who wrote Oliver Twist, Dickens"))
+            assertTrue(said, (hear(typed("Charles Dickens"), said.uppercase(), said) as? Heard.Answer)?.let { typed("Charles Dickens").isRight(it.reply) } == true)
+        for (said in listOf("it's not Dickens, it's Jane Austen", "Dickens, no, Jane Austen")) assertFalse(said, (hear(typed("Charles Dickens"), said.uppercase(), said) as? Heard.Answer)?.let { typed("Charles Dickens").isRight(it.reply) } == true)
+    }
+
     @Test fun `single words from real people are understood`() {
         val asked = choice("Paris", "Rome", "Madrid", "Berlin")
         val meant = mapOf("one" to pick(0), "two" to pick(1), "three" to pick(2), "four" to pick(3), "yes" to Heard.Do(Command.YES), "no" to Heard.Do(Command.NO), "stop" to Heard.Do(Command.STOP))
@@ -78,7 +131,7 @@ class EarTest {
         val late = Asked(q, emptyList(), Form.SLIDE, range = 1960..2020)
         for ((a, b, year) in listOf(Triple("NINETY EIGHTY NINE S", "nineteen eighty ninees", 1989), Triple("NINETY NINETY NINE", "nineteen ninety ninth", 1999), Triple("TWO THOUSAND IT", "twoo thousand", 2000)))
             assertEquals(Heard.Answer(Reply.Number(year)), hear(late, a, b))
-        assertEquals(Heard.Unclear, hear(late, "SHALL WE HAVE DINNER AT NINETEEN EIGHTY", "shall we have dinner at nineteen eighty"))
+        assertEquals(Heard.Unclear, hear(late, "SHALL WE HAVE DINNER AT HALF PAST SEVEN", "shall we have dinner at half past seven"))
         val order = Asked(Question("y", Category.HISTORY, null, Level.EASY, "?", "", emptyList(), setOf(Form.ORDER), items = listOf("a", "b", "c", "d")), listOf("c", "a", "d", "b"), Form.ORDER)
         assertEquals(Heard.Answer(Reply.Places(listOf(1, 3, 0, 2))), hear(order, "TWO FOUR ONE THREE", ""))
         assertEquals(Heard.Unclear, hear(order, "TWO FOUR ONE", ""))

@@ -184,13 +184,12 @@ object Numbers {
         else -> listed.filter { it.length > 2 && it != "and" && word.startsWith(it) && word.length - it.length <= 2 }.maxByOrNull { it.length }
     }
 
-    /** The number that's somewhere in [text], with a few other words around it. */
-    fun find(text: String): Int? {
-        read(text)?.let { return it }
+    /** Every number that comes up in [text], in order, whatever else is around them. */
+    fun all(text: String): List<Int> {
+        read(text)?.let { return listOf(it) }
         val runs = arrayListOf(ArrayList<String>())
-        var others = 0
-        for (word in Match.plain(text).split(' ')) tidy(word)?.let { runs.last() += it } ?: run { others++; runs += ArrayList<String>() }
-        return if (others > 3) null else runs.maxBy { it.size }.takeIf { it.isNotEmpty() }?.let { read(it.joinToString(" ")) }
+        for (word in Match.plain(text).split(' ')) tidy(word)?.let { runs.last() += it } ?: run { runs += ArrayList<String>() }
+        return runs.filter { it.isNotEmpty() }.mapNotNull { read(it.joinToString(" ")) }
     }
 
     fun read(text: String): Int? {
