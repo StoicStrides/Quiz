@@ -22,8 +22,12 @@ val checkPermissions = tasks.register("checkPermissions") {
     dependsOn("processReleaseMainManifest")
     inputs.file(manifest)
     doLast {
-        // Android's own toolkit declares this one for the app's private use. It gives access to nothing.
-        val allowed = setOf("app.quid.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+        val allowed = setOf(
+            "android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN",
+            "android.permission.VIBRATE",
+            // Android's own toolkit declares this one for the app's private use. It gives access to nothing.
+            "app.quid.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        )
         val asked = Regex("""<uses-permission[^>]*?android:name="([^"]+)"""").findAll(manifest.get().asFile.readText())
             .map { it.groupValues[1] }.toSet()
         check((asked - allowed).isEmpty()) { "Quid would ask for ${asked - allowed}" }

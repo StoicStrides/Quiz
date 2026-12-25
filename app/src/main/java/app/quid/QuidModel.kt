@@ -21,7 +21,8 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
 
     private val store = Store(app)
     private var packs by mutableStateOf<Packs?>(null)
-    private var seen by mutableStateOf(emptyMap<String, Long>())
+    var seen by mutableStateOf(emptyMap<String, Long>())
+        private set
 
     var choices by mutableStateOf(store.choices)
         private set
@@ -33,6 +34,8 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     private class Packs(val checked: List<Question>, val extra: List<Question>)
 
     init {
+        Feel.start(app)
+        feel(choices)
         viewModelScope.launch {
             val (read, before) = withContext(disk) {
                 Packs(store.pack("checked"), store.pack("extra")) to (store.seen() to store.removed())
@@ -47,7 +50,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     val checkedCount: Int get() = packs?.checked?.size ?: 0
     val extraCount: Int get() = packs?.extra?.size ?: 0
 
-    private val pool: List<Question>
+    val pool: List<Question>
         get() = packs?.run { if (choices.extra) checked + extra else checked }.orEmpty()
             .filter { it.category in choices.categories && it.id !in removed }
 
@@ -55,8 +58,14 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     val unseen: Int get() = pool.count { it.id !in seen }
     val seenAny: Boolean get() = seen.isNotEmpty()
 
+    private fun feel(value: Choices) {
+        Feel.vibration = value.vibration
+        Feel.sounds = value.sounds
+    }
+
     fun choose(value: Choices) {
         choices = value
+        feel(value)
         viewModelScope.launch(disk) { store.choices = value }
     }
 
@@ -80,8 +89,9 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     }
 
     /** Notes the question as soon as it's on the screen, so it won't come back even if the game is stopped. */
-    private fun remember() {
-        val id = game!!.asked.question.id
+    private fun remember() = saw(game!!.asked.question.id)
+
+    fun saw(id: String) {
         val now = System.currentTimeMillis()
         seen = seen + (id to now)
         viewModelScope.launch(disk) { store.addSeen(id, now) }

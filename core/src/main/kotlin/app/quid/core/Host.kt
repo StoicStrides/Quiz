@@ -1,0 +1,290 @@
+package app.quid.core
+
+import kotlin.random.Random
+
+/** A way of reaching one other phone. It could be Bluetooth, or anything else that keeps messages in order. */
+interface Wire {
+    fun send(message: Message)
+    fun close()
+}
+
+/**
+ * Runs a game with buzzers for several phones, including its own. It decides everything, and sends every phone
+ * a fresh [View] after each change, so a phone that dropped out only needs the next one to be back in the game.
+ *
+ * Each phone times its own player, from when the question appeared on its own screen. The first buzz to arrive
+ * doesn't win yet: the host waits as long as a quicker buzz could still be on its way, then compares the times.
+ *
+ * Everything here has to be called from one thread.
+ */
+class Host(
+    val number: Int,
+    private val me: String,
+    name: String,
+    seen: Seen,
+    private val now: () -> Long,
+    private val random: Random = Random.Default,
+    private val onView: (View) -> Unit,
+) {
+    private class Place(val key: String, var name: String) {
+        var wire: Wire? = null
+        var seen: HashMap<String, Long> = HashMap()
+        var heardAt = 0L
+        val trips = ArrayDeque<Long>()
+
+        /** The longest that a message has recently taken to get there and back. */
+        val trip: Long get() = (trips.maxOrNull() ?: 300).coerceAtMost(MAX_TRIP)
+    }
+
+    private val places = LinkedHashMap<String, Place>()
+    private val keys = HashMap<String, String>()
+    private val removed = HashSet<String>()
+    private var game: Game? = null
+    private var games = 0
+
+    /** Buzzes for the question that's open, which haven't been compared yet: who, and how quick they were. */
+    private val buzzes = LinkedHashMap<String, Long>()
+    private var compareAt = 0L
+    private var openedWith: Long? = null
+    private var lateSince: Long? = null
+    private var tickedAt = now()
+    private var pingedAt = 0L
+
+    init {
+        places[me] = Place(me, tidy(name)).also { it.seen = HashMap(seen) }
+        keys[me] = me
+        tell()
+    }
+
+    private fun here(place: Place) = place.key == me || place.wire != null
+    val canStart: Boolean get() = places.values.count(::here) >= 2 && game.let { it == null || it.over }
+
+    // --- Phones coming and going ---
+
+    fun hear(wire: Wire, message: Message) {
+        if (message is Message.Hello) return welcome(wire, message)
+        val place = places.values.firstOrNull { it.wire === wire } ?: return
+        place.heardAt = now()
+        when (message) {
+            is Message.Buzz -> buzz(place.key, message.turn, message.reactionMs)
+            is Message.Answer -> answer(place.key, message.turn, message.option)
+            is Message.Pass -> pass(place.key, message.turn)
+            is Message.Pong -> {
+                place.trips.addLast((now() - message.stamp).coerceAtLeast(0))
+                if (place.trips.size > 6) place.trips.removeFirst()
+            }
+            else -> {}
+        }
+    }
+
+    private fun welcome(wire: Wire, hello: Message.Hello) {
+        fun refuse(why: Refusal) {
+            wire.send(Message.No(why))
+            wire.close()
+        }
+        if (hello.version != VERSION) return refuse(Refusal.DIFFERENT_VERSION)
+        if (hello.id in removed || hello.id == me || hello.id.isEmpty()) return refuse(Refusal.REMOVED)
+        val name = tidy(hello.name)
+        // Someone who's coming back gets their old place. If their phone restarted, it's known by its name.
+        val old = keys[hello.id]?.let(places::get)
+            ?: places.values.firstOrNull { !here(it) && it.name.equals(name, ignoreCase = true) }
+        if (old == null && places.values.count(::here) >= MAX_PLAYERS) return refuse(Refusal.FULL)
+        val place = old ?: Place(hello.id, unique(name)).also { places[it.key] = it }
+        keys[hello.id] = place.key
+        val before = place.wire
+        place.wire = wire
+        place.heardAt = now()
+        place.trips.clear()
+        for ((id, time) in hello.seen) place.seen.merge(id, time, ::maxOf)
+        if (before !== wire) before?.close()
+        game?.takeIf { !it.over }?.let { change(it.after(Move.Arrive(place.key))) }
+        tell()
+    }
+
+    fun lost(wire: Wire) {
+        val place = places.values.firstOrNull { it.wire === wire } ?: return
+        place.wire = null
+        val running = game
+        if (running == null) places.remove(place.key) else change(running.after(Move.Leave(place.key)))
+        buzzes.remove(place.key)
+        tell()
+    }
+
+    fun remove(key: String) {
+        val place = places[key]?.takeIf { key != me } ?: return
+        removed += keys.filterValues { it == key }.keys
+        val wire = place.wire ?: return
+        wire.send(Message.No(Refusal.REMOVED))
+        lost(wire)
+        wire.close()
+    }
+
+    fun close() {
+        for (place in places.values) place.wire?.let {
+            it.send(Message.No(Refusal.CLOSED))
+            it.close()
+        }
+        places.values.forEach { it.wire = null }
+    }
+
+    // --- Playing ---
+
+    /** Starts a game with questions that are new to everyone here. */
+    fun start(pool: List<Question>, count: Int, limitMs: Long?): Boolean {
+        if (!canStart) return false
+        places.values.filterNot(::here).forEach { places.remove(it.key) }
+        val questions = Picker(random).pick(pool, count, places.values.map { it.seen })
+        if (questions.isEmpty()) return false
+        games++
+        change(Game(questions, places.keys.toList(), limitMs, buzzers = true))
+        tell()
+        return true
+    }
+
+    fun next() = play(Move.Next)
+    fun buzz(turn: Turn, reactionMs: Long) = buzz(me, turn, reactionMs)
+    fun answer(turn: Turn, option: Int) = answer(me, turn, option)
+    fun pass(turn: Turn) = pass(me, turn)
+
+    /** Back to the lobby, so that others can join before the next game. */
+    fun lobby() {
+        if (game?.over != true) return
+        game = null
+        places.values.filterNot(::here).forEach { places.remove(it.key) }
+        tell()
+    }
+
+    private fun buzz(key: String, turn: Turn, reactionMs: Long) {
+        val running = game ?: return
+        if (turn != turn() || running.holder != null || !running.canPlay(key) || key in buzzes) return
+        val reaction = reactionMs.coerceAtLeast(0)
+        if (openedWith.let { it != null && reaction > it + SPARE }) return
+        if (buzzes.isEmpty()) compareAt = now() + slowest(others(running))
+        buzzes[key] = reaction
+        compareIfReady()
+    }
+
+    /** The players who could still buzz but haven't. */
+    private fun others(running: Game) = places.values.filter { running.canPlay(it.key) && it.key !in buzzes }
+    private fun slowest(those: List<Place>) = (those.filter { it.key != me }.maxOfOrNull { it.trip } ?: 0) + SPARE
+
+    private fun compareIfReady() {
+        val running = game ?: return
+        if (buzzes.isEmpty() || others(running).isNotEmpty() && now() < compareAt) return
+        val best = buzzes.values.min()
+        play(Move.Buzz(buzzes.filterValues { it == best }.keys.random(random)))
+    }
+
+    private fun answer(key: String, turn: Turn, option: Int) {
+        if (turn == turn()) play(Move.Answer(key, option))
+    }
+
+    private fun pass(key: String, turn: Turn) {
+        if (turn != turn() || key in buzzes) return
+        play(Move.Pass(key))
+        compareIfReady()
+    }
+
+    private fun play(move: Move) {
+        val before = game ?: return
+        val after = before.after(move)
+        if (after === before) return
+        change(after)
+        tell()
+    }
+
+    /** Takes on the new state of the game, and starts afresh with the buzzes if a question has just opened. */
+    private fun change(after: Game) {
+        val before = game
+        game = after
+        val opened = before == null || before.index != after.index || before.go != after.go || before.results.size > after.results.size
+        if (opened || after.holder != before?.holder || after.shown != null) buzzes.clear()
+        if (opened) openedWith = after.leftMs
+        if (opened || after.holder != before?.holder) lateSince = null
+        // Everyone who can see the question has now seen it.
+        if (!after.over && (before == null || before.index != after.index || before.results.size > after.results.size)) {
+            val id = after.asked.question.id
+            for (place in places.values) if (here(place)) place.seen[id] = System.currentTimeMillis()
+        }
+    }
+
+    /** Call about twenty times a second. */
+    fun tick() {
+        val time = now()
+        val passed = time - tickedAt
+        tickedAt = time
+        if (time - pingedAt >= PING_EVERY) {
+            pingedAt = time
+            for (place in places.values.toList()) place.wire?.let { wire ->
+                if (time - place.heardAt > QUIET) {
+                    wire.close()
+                    lost(wire)
+                } else {
+                    wire.send(Message.Ping(time))
+                }
+            }
+        }
+        val running = game ?: return
+        if (buzzes.isNotEmpty()) return compareIfReady()
+        val left = (if (running.holder != null) running.answerMs else running.leftMs) ?: return
+        if (running.over || running.shown != null) return
+        if (passed < left) {
+            game = running.after(Move.Wait(passed))
+            return
+        }
+        // Time's up here, but a buzz or an answer that was in time may still be on its way.
+        if (left > 1) game = running.after(Move.Wait(left - 1))
+        val since = lateSince ?: time.also { lateSince = it }
+        val waitFor = running.holder?.let { listOfNotNull(places[it]) } ?: others(running)
+        if (time - since >= slowest(waitFor)) play(Move.Wait(1))
+    }
+
+    // --- Telling everyone ---
+
+    private fun turn(): Turn = game?.run { Turn(games, index, go) } ?: Turn(games, 0, 0)
+
+    private fun tell() {
+        val view = view()
+        onView(view)
+        for (place in places.values) place.wire?.send(Message.Table(view.copy(you = place.key)))
+    }
+
+    private fun view(): View {
+        val running = game
+        val seats = places.values.map { Seat(it.key, it.name, running?.score(it.key) ?: 0, here(it)) }
+        val lobby = View(number, me, me, seats, turn = turn())
+        if (running == null) return lobby
+        if (running.over) return lobby.copy(stage = Stage.OVER, total = running.questions.size)
+        val asked = running.asked
+        val shown = running.shown
+        return lobby.copy(
+            stage = if (shown != null) Stage.SHOWN else if (running.holder != null) Stage.HELD else Stage.OPEN,
+            total = running.questions.size, limitMs = running.limitMs, leftMs = running.leftMs,
+            answerMs = running.answerMs, holder = running.holder,
+            id = asked.question.id, category = asked.question.category, text = asked.question.text, options = asked.options,
+            picks = running.picks, right = if (shown != null) asked.right else null, winner = shown?.winner,
+        )
+    }
+
+    private fun unique(name: String): String {
+        val taken = places.values.map { it.name.lowercase() }.toSet()
+        if (name.lowercase() !in taken) return name
+        return generateSequence(2) { it + 1 }.map { "$name $it" }.first { it.lowercase() !in taken }
+    }
+
+    companion object {
+        const val MAX_PLAYERS = 8
+        const val MAX_NAME = 14
+        private const val PING_EVERY = 1_000L
+
+        /** A phone that hasn't answered for this long has gone, even if Bluetooth hasn't noticed. */
+        private const val QUIET = 6_000L
+        private const val MAX_TRIP = 1_500L
+
+        /** Covers the time that the phones themselves take over a message. */
+        private const val SPARE = 60L
+
+        fun tidy(name: String): String =
+            name.filterNot { it.isISOControl() }.trim().replace(Regex("\\s+"), " ").take(MAX_NAME).trim().ifEmpty { "Player" }
+    }
+}

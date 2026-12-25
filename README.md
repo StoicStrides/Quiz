@@ -14,12 +14,30 @@ Open the latest run under **Actions**, download **Quid-apk** and install the `Qu
 Choose your subjects, how many questions and how long you get for each. A question that you've seen won't come
 back until you've been through all the others. After any question, **Bad question?** removes it for good.
 
-So far there's one mode, for one player by touch. [PLAN.md](PLAN.md) says what comes next.
+### With buzzers
+
+Two to eight phones can play together. They need to be in the same room, with Bluetooth on and the same version of Quid.
+
+1. One person chooses **Host**, picks the subjects and taps **Host a game**. Their screen shows a number.
+2. Everyone else chooses **Join** and taps the game with that number.
+3. The question appears on every phone. The first to buzz has five seconds to answer. If they're wrong, the others can buzz.
+
+Each phone times its own player, from when the question appears to when a finger touches the buzzer, so a slow
+connection doesn't cost you the point. A phone that loses its connection gets back in by itself, with its score.
+
+Vibration and sounds are in **Settings**. Quid also follows Android's "Remove animations" and touch-vibration settings.
+
+[PLAN.md](PLAN.md) says what comes next.
 
 ## Privacy
 
-- Quid asks Android for no permissions at all, so it can't go online. The build fails if that ever changes, or if a
-  library appears that isn't part of Android's or Kotlin's own open-source toolkits (`gradle/privacy.gradle.kts`).
+- Quid doesn't have Android's internet permission, so it can't go online. The build fails if it ever asks for that or for
+  anything else beyond Bluetooth and vibration, or if a library appears that isn't part of Android's or Kotlin's own
+  open-source toolkits (`gradle/privacy.gradle.kts`).
+- Games with buzzers go straight from phone to phone over Bluetooth, encrypted the same way as in Filex. What's announced
+  is only the game's number and a random one that's new for each game. The host's phone is told each player's name and which
+  questions they've seen, and forgets them when the game closes.
+- "Nearby devices" is only asked for when you host or join a game. Quid tells Android that it doesn't use it for location.
 - What you've seen and what you've removed stays in the app's private folder. Android's cloud backup is turned off.
 
 ## The questions
@@ -45,7 +63,9 @@ from the ones reworded in `checked.tsv`, its questions aren't copied into this r
     python3 questions/build.py opentriviaqa app/src/main/assets
     ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease
 
-`core` holds the rules, the questions and the choosing, with no Android in it. `app` is what you see.
+`core` holds the rules, the questions, and what the host and the guests say to each other, with no Android in it. Its tests
+play hundreds of games between pretend phones with slow and broken connections. `app` is what you see, hear and feel, and the
+Bluetooth in `Radio.kt`.
 
 ## Signing
 

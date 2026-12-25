@@ -3,6 +3,7 @@ package app.quid
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,14 +11,20 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import app.quid.core.Asked
 import app.quid.core.Category
 import app.quid.core.Game
 import app.quid.core.Move
 import app.quid.core.Question
+import app.quid.core.Seat
+import app.quid.core.Stage
+import app.quid.core.Turn
+import app.quid.core.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,6 +54,19 @@ private val out = long.go(Move.Wait(60_000))
 private val song = out.go(Move.Next)
 private val done = song.go(say(1), Move.Next)
 
+private val seats = listOf(Seat("h", "Hetty", 2, true), Seat("a", "Ann", 3, true), Seat("b", "Bob", 0, false), Seat("c", "Catherine", 1, true))
+private val open = View(
+    47, "a", "h", seats, Stage.OPEN, Turn(1, 5, 0), 10, 20_000, 14_200, 0, null, "0000000001", Category.GEOGRAPHY,
+    asked[1].question.text, asked[1].options,
+)
+private val held = open.copy(stage = Stage.HELD, holder = "a", answerMs = 5_000)
+private val again = open.copy(turn = Turn(1, 5, 1), picks = mapOf("h" to 2), leftMs = 9_000)
+private val won = held.copy(stage = Stage.SHOWN, holder = null, picks = mapOf("h" to 2, "a" to 0), right = 0, winner = "a")
+private val film = open.copy(category = Category.SCREEN, text = asked[2].question.text, options = asked[2].options)
+
+@Composable
+private fun Party(view: View) = PartyScreen(view, false, false, { _, _ -> }, { _, _ -> }, {}, {}, {})
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
@@ -58,6 +78,11 @@ class ScreenTest {
 
     @Test @Config(fontScale = 1.8f, qualifiers = "w360dp-h640dp-xhdpi")
     fun `pictures on a small phone with big text`() = draw("small-")
+
+    private val names = listOf(
+        "1-home", "2-question", "3-right", "4-wrong", "5-long", "6-song", "7-score", "8-settings", "9-join", "a-looking", "b-found",
+        "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table",
+    )
 
     private fun draw(prefix: String) {
         val folder = File("build/screens").apply { mkdirs() }
@@ -74,14 +99,27 @@ class ScreenTest {
                         "5-long" -> GameScreen(long, false, {}, {})
                         "6-song" -> GameScreen(song, false, {}, {})
                         "7-score" -> ScoreScreen(done, {}, {})
-                        "8-about" -> AboutScreen(Choices(), 3_060, 7_472, true, 2, {}, {}, {}, {}, {})
+                        "8-settings" -> AboutScreen(Choices(), 3_060, 7_472, true, 2, {}, {}, {}, {}, {})
+                        "9-join" -> HomeScreen(Choices(way = Way.JOIN, name = "Ann"), true, 2_644, {}, {}, {})
+                        "a-looking" -> LookingScreen(emptyList(), null, null, {}, {})
+                        "b-found" -> LookingScreen(listOf(Found("x", 47), Found("y", 82)), null, null, {}, {})
+                        "c-lobby" -> LobbyScreen(View(47, "h", "h", seats.map { it.copy(score = 0, here = true) }), null, {}, {}, {})
+                        "d-buzzer" -> Party(open)
+                        "e-buzzer-film" -> Party(film)
+                        "f-first" -> Party(held)
+                        "g-other" -> Party(held.copy(you = "c"))
+                        "h-again" -> Party(again)
+                        "i-won" -> Party(won.copy(host = "a"))
+                        "j-table" -> TableScreen(open.copy(stage = Stage.OVER, you = "h"), {}, {}, {})
                     }
                 }
             }
         }
-        for (night in listOf(false, true)) for (n in listOf("1-home", "2-question", "3-right", "4-wrong", "5-long", "6-song", "7-score", "8-about")) {
+        for (night in listOf(false, true)) for (n in names) {
             dark = night
             name = n
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(5_000)
             rule.waitForIdle()
             val view = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -90,23 +128,48 @@ class ScreenTest {
         }
     }
 
+    /** Stops the clock part of the way through, to see the things that move. */
+    @Test fun `pictures of things moving`() {
+        val folder = File("build/screens").apply { mkdirs() }
+        fun shoot(name: String) {
+            val view = rule.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+            File(folder, "moving-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        var game by mutableStateOf(fresh)
+        var view by mutableStateOf<View?>(null)
+        rule.setContent { Look(false) { Shown { view?.let { Party(it) } ?: GameScreen(game, false, {}, {}) } } }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        game = right
+        for (n in 1..3) { rule.mainClock.advanceTimeBy(220); shoot("coins-$n") }
+        rule.mainClock.advanceTimeBy(3_000)
+        game = right.go(Move.Next)
+        for (n in 1..3) { rule.mainClock.advanceTimeBy(130); shoot("flood-$n") }
+        view = open
+        rule.mainClock.advanceTimeBy(3_000)
+        rule.onNodeWithContentDescription("Buzz").performTouchInput { down(center) }
+        for (n in 1..2) { rule.mainClock.advanceTimeBy(160); shoot("buzz-$n") }
+    }
+
     @Test fun `a game can be played by touch`() {
         var game by mutableStateOf(fresh)
         rule.setContent { Look { Shown { if (game.over) ScoreScreen(game, {}, {}) else GameScreen(game, false, { game = game.after(it) }, {}) } } }
         rule.onNodeWithText("Leveret").performScrollTo().performClick()
         rule.onNodeWithText("That’s right").assertExists()
         rule.onNodeWithText("Pup").assertIsNotEnabled()
-        rule.onNodeWithText("Next").performScrollTo().performClick()
-        rule.onNodeWithText("Pass").performScrollTo().performClick()
+        rule.onNodeWithText("Next").performClick()
+        rule.onNodeWithText("Pass").performClick()
         rule.onNodeWithText("Passed").assertExists()
-        rule.onNodeWithText("Next").performScrollTo().performClick()
+        rule.onNodeWithText("Next").performClick()
         rule.onNodeWithText("The Pianist").performScrollTo().performClick()
         rule.onNodeWithText("Not this time").assertExists()
-        rule.onNodeWithText("Next").performScrollTo().performClick()
+        rule.onNodeWithText("Next").performClick()
         game = game.after(Move.Wait(20_000))
         rule.onNodeWithText("Out of time").assertExists()
-        rule.onNodeWithText("See your score").performScrollTo().performClick()
-        rule.onNodeWithText("out of 4").assertExists()
+        rule.onNodeWithText("See your score").performClick()
+        rule.onNodeWithContentDescription("1 out of 4").assertExists()
         assertEquals(1, game.score(QuidModel.ME))
     }
 
@@ -117,6 +180,34 @@ class ScreenTest {
         val before = places()
         rule.onNodeWithText("Kid").performClick()
         assertEquals(before, places())
+    }
+
+    @Test fun `the buzzer measures from when the question appears to when it's touched`() {
+        val buzzes = ArrayList<Long>()
+        rule.setContent { Look { Shown { PartyScreen(open, false, false, { _, ms -> buzzes += ms }, { _, _ -> }, {}, {}, {}) } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Sarajevo").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Buzz").performTouchInput { down(center) }
+        rule.waitForIdle()
+        assertEquals("it counts before the finger lifts", 1, buzzes.size)
+        rule.onNodeWithContentDescription("Buzz").performTouchInput { up(); down(center); up() }
+        rule.waitForIdle()
+        assertEquals("only the first counts", 1, buzzes.size)
+        assertTrue("${buzzes[0]} ms", buzzes[0] in 0..60_000)
+    }
+
+    @Test fun `only the player who buzzed can answer`() {
+        val answers = ArrayList<Int>()
+        var view by mutableStateOf(held.copy(you = "c"))
+        rule.setContent { Look { Shown { PartyScreen(view, false, false, { _, _ -> }, { _, n -> answers += n }, {}, {}, {}) } } }
+        rule.onNodeWithText("Ann buzzed").assertExists()
+        rule.onNodeWithText("Sarajevo").assertIsNotEnabled()
+        view = held
+        rule.onNodeWithText("You got there first").assertExists()
+        rule.onNodeWithText("Sarajevo").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Skopje").assertIsNotEnabled()
+        assertEquals(listOf(0), answers)
     }
 
     @Test fun `a game needs a subject`() {

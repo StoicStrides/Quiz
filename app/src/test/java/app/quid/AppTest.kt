@@ -40,7 +40,7 @@ class AppTest {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.onNodeWithText("Stop").performClick()
 
-        rule.onNodeWithText("Questions and privacy").performScrollTo().performClick()
+        rule.onNodeWithText("Settings").performScrollTo().performClick()
         rule.onNodeWithText("You’ve removed 1 question.").assertExists()
         rule.onNodeWithText("Done").performScrollTo().performClick()
         rule.onNodeWithText("Start").assertExists()

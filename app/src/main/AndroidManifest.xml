@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions, on purpose. Without INTERNET, Android itself keeps Quid offline. -->
+<!-- INTERNET isn't here, on purpose. Without it, Android itself keeps Quid offline. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- To find and connect to the other players' phones. Only asked for when you host or join a game. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
 
     <!-- allowBackup is off because Android's backup would copy the game history to Google. -->
     <application

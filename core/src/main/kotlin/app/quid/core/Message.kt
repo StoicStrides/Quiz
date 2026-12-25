@@ -1,0 +1,158 @@
+package app.quid.core
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+
+/** Goes up whenever phones with the old number couldn't follow the new one. */
+const val VERSION = 1
+
+/** Points at one opening of one question, so that a buzz that arrives late can't count for the next one. */
+data class Turn(val game: Int, val question: Int, val go: Int)
+
+enum class Stage { LOBBY, OPEN, HELD, SHOWN, OVER }
+
+enum class Refusal { FULL, DIFFERENT_VERSION, REMOVED, CLOSED }
+
+data class Seat(val key: String, val name: String, val score: Int, val here: Boolean)
+
+/** Everything that a phone needs to draw the game. The right answer is only in it once it's been decided. */
+data class View(
+    /** The number that players look for when they join. */
+    val number: Int,
+    val you: String,
+    val host: String,
+    val seats: List<Seat>,
+    val stage: Stage = Stage.LOBBY,
+    val turn: Turn = Turn(0, 0, 0),
+    val total: Int = 0,
+    val limitMs: Long? = null,
+    val leftMs: Long? = null,
+    val answerMs: Long = 0,
+    val holder: String? = null,
+    val id: String = "",
+    val category: Category = Category.GENERAL,
+    val text: String = "",
+    val options: List<String> = emptyList(),
+    val picks: Map<String, Int?> = emptyMap(),
+    val right: Int? = null,
+    val winner: String? = null,
+) {
+    val hosting: Boolean get() = you == host
+    fun name(key: String?): String = seats.firstOrNull { it.key == key }?.name ?: "Someone"
+}
+
+/** What phones say to each other. */
+sealed interface Message {
+    // From a guest.
+    data class Hello(val version: Int, val id: String, val name: String, val seen: Seen) : Message
+    data class Buzz(val turn: Turn, val reactionMs: Long) : Message
+    data class Answer(val turn: Turn, val option: Int) : Message
+    data class Pass(val turn: Turn) : Message
+    data class Pong(val stamp: Long) : Message
+
+    // From the host.
+    data class Table(val view: View) : Message
+    data class Ping(val stamp: Long) : Message
+    data class No(val why: Refusal) : Message
+
+    fun bytes(): ByteArray = ByteArrayOutputStream().also { DataOutputStream(it).put(this) }.toByteArray()
+
+    companion object {
+        /** Throws [IOException] for anything that isn't a message. */
+        fun read(bytes: ByteArray): Message = try {
+            DataInputStream(ByteArrayInputStream(bytes)).message()
+        } catch (e: RuntimeException) {
+            throw IOException("not a message", e)
+        }
+    }
+}
+
+private fun DataOutputStream.put(m: Message) {
+    when (m) {
+        is Message.Hello -> {
+            writeByte(1)
+            writeInt(m.version)
+            writeUTF(m.id)
+            writeUTF(m.name)
+            // Nine bytes each, so even ten thousand of them cross in a few seconds.
+            val known = m.seen.filterKeys { it.length == 10 && it.toLongOrNull(16) != null }
+            writeInt(known.size)
+            for ((id, time) in known) {
+                val n = id.toLong(16)
+                writeByte((n shr 32).toInt())
+                writeInt(n.toInt())
+                writeInt((time / 60_000).toInt())
+            }
+        }
+        is Message.Buzz -> { writeByte(2); put(m.turn); writeLong(m.reactionMs) }
+        is Message.Answer -> { writeByte(3); put(m.turn); writeByte(m.option) }
+        is Message.Pass -> { writeByte(4); put(m.turn) }
+        is Message.Pong -> { writeByte(5); writeLong(m.stamp) }
+        is Message.Table -> { writeByte(6); put(m.view) }
+        is Message.Ping -> { writeByte(7); writeLong(m.stamp) }
+        is Message.No -> { writeByte(8); writeByte(m.why.ordinal) }
+    }
+}
+
+private fun DataInputStream.message(): Message = when (val type = readByte().toInt()) {
+    1 -> {
+        val version = readInt()
+        // Another version may say the rest differently, and it's about to be turned away.
+        if (version != VERSION) Message.Hello(version, "", "", emptyMap()) else {
+            val id = readUTF()
+            val name = readUTF()
+            val count = readInt()
+            if (count !in 0..100_000) throw IOException("too many")
+            val seen = HashMap<String, Long>(count * 2)
+            repeat(count) {
+                val n = (readUnsignedByte().toLong() shl 32) or (readInt().toLong() and 0xffffffffL)
+                seen[n.toString(16).padStart(10, '0')] = readInt() * 60_000L
+            }
+            Message.Hello(version, id, name, seen)
+        }
+    }
+    2 -> Message.Buzz(turn(), readLong())
+    3 -> Message.Answer(turn(), readByte().toInt())
+    4 -> Message.Pass(turn())
+    5 -> Message.Pong(readLong())
+    6 -> Message.Table(view())
+    7 -> Message.Ping(readLong())
+    8 -> Message.No(Refusal.entries[readByte().toInt()])
+    else -> throw IOException("unknown message $type")
+}
+
+private fun DataOutputStream.put(t: Turn) { writeInt(t.game); writeShort(t.question); writeShort(t.go) }
+private fun DataInputStream.turn() = Turn(readInt(), readUnsignedShort(), readUnsignedShort())
+
+private fun DataOutputStream.put(v: View) {
+    writeByte(v.number); writeUTF(v.you); writeUTF(v.host)
+    writeByte(v.seats.size)
+    for (s in v.seats) { writeUTF(s.key); writeUTF(s.name); writeShort(s.score); writeBoolean(s.here) }
+    writeByte(v.stage.ordinal); put(v.turn); writeShort(v.total)
+    writeLong(v.limitMs ?: -1); writeLong(v.leftMs ?: -1); writeLong(v.answerMs)
+    writeUTF(v.holder.orEmpty()); writeUTF(v.id); writeByte(v.category.ordinal); writeUTF(v.text)
+    writeByte(v.options.size)
+    v.options.forEach(::writeUTF)
+    writeByte(v.picks.size)
+    for ((player, option) in v.picks) { writeUTF(player); writeByte(option ?: -1) }
+    writeByte(v.right ?: -1); writeUTF(v.winner.orEmpty())
+}
+
+private fun DataInputStream.view(): View {
+    fun time() = readLong().takeIf { it >= 0 }
+    fun key() = readUTF().ifEmpty { null }
+    fun option() = readByte().toInt().takeIf { it >= 0 }
+    return View(
+        number = readUnsignedByte(), you = readUTF(), host = readUTF(),
+        seats = List(readUnsignedByte()) { Seat(readUTF(), readUTF(), readUnsignedShort(), readBoolean()) },
+        stage = Stage.entries[readByte().toInt()], turn = turn(), total = readUnsignedShort(),
+        limitMs = time(), leftMs = time(), answerMs = readLong(),
+        holder = key(), id = readUTF(), category = Category.entries[readByte().toInt()], text = readUTF(),
+        options = List(readUnsignedByte()) { readUTF() },
+        picks = List(readUnsignedByte()) { readUTF() to option() }.toMap(),
+        right = option(), winner = key(),
+    )
+}
