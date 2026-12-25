@@ -12,6 +12,9 @@
     <!-- To hear your answers. Only asked for when you play hands-free. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- To update Quid with a newer version from another player's phone. Android asks before it installs anything. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
@@ -35,5 +38,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="app.quid.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/updates" />
+        </provider>
     </application>
 </manifest>

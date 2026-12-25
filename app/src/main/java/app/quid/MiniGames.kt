@@ -114,9 +114,9 @@ fun MiniScreen(bonus: Bonus, sent: Int?, waiting: String?, skipIntro: Boolean = 
         Feel.sweep()
     }
     Note(bonus.mini) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(bonus.mini.title, Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.W900)
-            Text("Bonus round", fontWeight = FontWeight.W700)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Text(bonus.mini.title, Modifier.weight(1f).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.W900)
+            Text("Bonus round", softWrap = false, fontWeight = FontWeight.W700)
         }
         when {
             sent != null -> Done(bonus, sent, waiting)

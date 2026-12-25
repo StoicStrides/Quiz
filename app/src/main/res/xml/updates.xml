@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only folder that Android's installer can be shown. It holds a new version of Quid that came from another player's phone. -->
+<paths>
+    <files-path name="updates" path="updates/" />
+</paths>

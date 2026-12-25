@@ -80,7 +80,7 @@ jobs:
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt2" dump permissions Quid.apk
-          if "$tools/aapt2" dump permissions Quid.apk | grep 'android.permission' | grep -vE 'BLUETOOTH_(ADVERTISE|CONNECT|SCAN)|VIBRATE|RECORD_AUDIO'; then
+          if "$tools/aapt2" dump permissions Quid.apk | grep 'android.permission' | grep -vE 'BLUETOOTH_(ADVERTISE|CONNECT|SCAN)|VIBRATE|RECORD_AUDIO|REQUEST_INSTALL_PACKAGES'; then
             echo "::error title=Privacy::The APK asks Android for a permission that isn't on the list"
             exit 1
           fi

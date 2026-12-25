@@ -49,6 +49,8 @@ val checkPermissions = tasks.register("checkPermissions") {
             "android.permission.VIBRATE",
             // For answering out loud. What it hears is never kept, and there's nowhere for it to go.
             "android.permission.RECORD_AUDIO",
+            // For updating itself from another player's phone. Android asks first, and only takes one signed with the same key.
+            "android.permission.REQUEST_INSTALL_PACKAGES",
             // Android's own toolkit declares this one for the app's private use. It gives access to nothing.
             "app.quid.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
         )

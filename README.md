@@ -11,6 +11,14 @@ Open the latest run under **Actions**, download **Quid-apk** and install the `Qu
 
 It's a big download, at about 400 MB. Nearly all of that is the voice, which works without the internet.
 
+### New versions
+
+Only one phone has to download a new version. When it hosts or joins a game, any phone with an older Quid is offered the new one,
+straight from that phone over Bluetooth. Only the parts that have changed are sent, which is usually a few megabytes. Then Android
+asks whether to install it. The first time, it also asks you to let Quid install apps.
+
+This started with version 0.1.11, so anything older has to be updated by hand once.
+
 ## Play
 
 Choose your subjects, the ways to answer, how many questions and how long you get for each. A question that you've seen won't come
@@ -58,7 +66,7 @@ voices and three speeds in **Settings**, where you can also stop it from listeni
 
 ### With buzzers
 
-Two to eight phones can play together. They need to be in the same room, with Bluetooth on and the same version of Quid.
+Two to eight phones can play together. They need to be in the same room, with Bluetooth on and the same version of Quid. If one has a newer version, it can [pass it on](#new-versions).
 
 1. One person chooses **Host**, picks the subjects and taps **Host a game**. They can give the game a name, and
    tap its coin to choose a picture. If they don't, it goes by a number.
@@ -85,7 +93,7 @@ no recordings in it. With buzzers, only the host's phone plays the music. Quid a
 ## Privacy
 
 - Quid doesn't have Android's internet permission, so it can't go online. The build fails if it ever asks for that or for
-  anything else beyond Bluetooth, vibration and the microphone, or if a library appears that isn't part of Android's or
+  anything else beyond Bluetooth, vibration, the microphone and updating itself, or if a library appears that isn't part of Android's or
   Kotlin's own open-source toolkits (`gradle/privacy.gradle.kts`).
 - The one other library is [sherpa-onnx](voice/README.md), which runs the voice on the phone. The build looks inside it and
   fails if its code uses any of the system's functions for opening a connection.
@@ -96,6 +104,8 @@ no recordings in it. With buzzers, only the host's phone plays the music. Quid a
   is only the game's number, a random one that's new for each game, and the game's name and picture if the host chooses them. Anyone nearby
   could read that. The host's phone is told each player's name and which
   questions they've seen, and forgets them when the game closes.
+- A new version from another player's phone is only fetched if you say yes. Quid checks that it's complete and signed with the same key,
+  and so does Android, which won't replace an app with one from anybody else.
 - "Nearby devices" is only asked for when you host or join a game. Quid tells Android that it doesn't use it for location.
 - Coins catch the light as you tilt the phone. That comes from the gravity sensor, which needs no permission, and is only
   used for drawing.

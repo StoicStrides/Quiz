@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import app.quid.core.Exchange
 import app.quid.core.Form
 import app.quid.core.Guest
 import app.quid.core.Handshake
@@ -18,17 +19,20 @@ import app.quid.core.Question
 import app.quid.core.Refusal
 import app.quid.core.Reply
 import app.quid.core.Seen
+import app.quid.core.Shop
 import app.quid.core.Streams
 import app.quid.core.Turn
+import app.quid.core.Updater
 import app.quid.core.View
+import java.util.concurrent.Executors
 import kotlin.random.Random
 
 /** Where a game with buzzers has got to, on this phone. */
 enum class Step { OFF, LOOKING, JOINING, IN, LOST, ENDED }
 
 /** A game with buzzers, whether this phone is hosting it or has joined it. */
-class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : AndroidViewModel(app) {
-    constructor(app: Application) : this(app, { BleRadio(app, it) })
+class PartyModel(app: Application, shop: Shop = OwnShop(app), radio: ((String?) -> Unit) -> Radio) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, OwnShop(app), { BleRadio(app, it) })
 
     private val main = Handler(Looper.getMainLooper())
     private val radio = radio { problem = it }
@@ -50,6 +54,9 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     var joining by mutableStateOf<Found?>(null)
         private set
     val hosting: Boolean get() = host != null
+    /** Which phones have a newer or older Quid than this one, and how passing it on is going. */
+    var exchange by mutableStateOf(Exchange())
+        private set
 
     private var host: Host? = null
     private var guest: Guest? = null
@@ -57,16 +64,45 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private var lostAt = 0L
     private var tries = 0
 
+    // --- Passing on new versions ---
+
+    private var name = ""
+    /** Every connection there is, including to phones that couldn't join because their version's too different. */
+    private val lines = LinkedHashSet<Line>()
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "quid-update").apply { isDaemon = true } }
+    private val updater = Updater(shop, { job -> runCatching { worker.execute { runCatching(job) } } }, SystemClock::elapsedRealtime) { e -> main.post { exchange = e } }
+
+    fun getUpdate() = updater.get()
+    fun stopUpdate() = updater.stop()
+
+    private fun met(line: Line) {
+        if (lines.isEmpty()) main.postDelayed(::beat, 1_000)
+        lines += line
+        updater.open(line, name)
+    }
+
+    private fun parted(line: Line) {
+        lines -= line
+        updater.lost(line)
+    }
+
+    private fun beat() {
+        if (lines.isEmpty()) return
+        updater.tick()
+        main.postDelayed(::beat, 1_000)
+    }
+
     // --- Hosting ---
 
     fun host(name: String, title: String, picture: Int, seen: Seen) {
         leave()
         step = Step.IN
+        this.name = Host.tidy(name)
         val number = Random.nextInt(10, 100)
         val h = Host(number, id, name, seen, SystemClock::elapsedRealtime, title = Host.title(title).trim(), picture = picture) { view = it }
         host = h
         radio.host(number, title, picture) { streams ->
-            Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it) }).start()
+            Line(streams, first = false, ::post, { if (host === h) met(it) else it.close() }, { l, m -> if (host === h) h.hear(l, m) }, { parted(it); h.lost(it) }, updater::hear).start()
         }
         tick(h)
     }
@@ -87,7 +123,8 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     fun look(name: String, seen: () -> Seen) {
         leave()
         step = Step.LOOKING
-        guest = Guest(id, Host.tidy(name), seen, { view = it; step = Step.IN }, ::refused)
+        this.name = Host.tidy(name)
+        guest = Guest(id, this.name, seen, { view = it; step = Step.IN }, ::refused)
         radio.look { games = it }
     }
 
@@ -108,9 +145,10 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private fun greet(g: Guest, streams: Streams) {
         line = Line(
             streams, first = true, ::post,
-            onOpen = { if (line === it && guest === g) g.open(it) else it.close() },
+            onOpen = { if (line === it && guest === g) { g.open(it); met(it) } else it.close() },
             onMessage = { l, m -> g.hear(l, m) },
-            onClosed = { g.lost(it); if (line === it && guest === g) dropped() },
+            onClosed = { parted(it); g.lost(it); if (line === it && guest === g) dropped() },
+            onNews = updater::hear,
         ).also { mine ->
             mine.start()
             // It should be over in a second or two. If it isn't, start again.
@@ -180,6 +218,8 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         guest?.leave()
         guest = null
         line = null
+        updater.stop()
+        lines.toList().forEach { it.close() }
         radio.rest()
         view = null
         games = emptyList()
@@ -189,7 +229,7 @@ class PartyModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         step = Step.OFF
     }
 
-    override fun onCleared() = leave()
+    override fun onCleared() { leave(); worker.shutdown() }
 
     private fun post(what: () -> Unit) {
         main.post(what)

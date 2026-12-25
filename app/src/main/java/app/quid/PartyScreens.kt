@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.quid.core.Category
 import app.quid.core.Game
+import app.quid.core.Exchange
 import app.quid.core.Host
 import app.quid.core.Prize
 import app.quid.core.Refusal
@@ -90,7 +91,7 @@ import kotlinx.coroutines.delay
 @Composable
 private fun Dot(seat: Int, size: Dp) = Box(Modifier.size(size).clip(CircleShape).background(seatColor(seat)).border(1.5.dp, Ink.copy(alpha = 0.5f), CircleShape))
 
-private fun names(those: List<String>) = if (those.size < 2) those.joinToString() else those.dropLast(1).joinToString() + " and " + those.last()
+fun names(those: List<String>) = if (those.size < 2) those.joinToString() else those.dropLast(1).joinToString() + " and " + those.last()
 
 /** 84 becomes 0.08. */
 private fun seconds(ms: Long) = String.format(Locale.UK, if (ms < 10) "%.3f" else "%.2f", ms / 1000.0)
@@ -139,7 +140,7 @@ fun LookingScreen(games: List<Found>, joining: Found?, problem: String?, onJoin:
             Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.W900,
         )
         Text(
-            problem ?: if (joining != null) "This takes a few seconds." else if (games.isEmpty()) "Someone needs to choose Host on their phone first. Every phone needs the same version of Quid." else "Tap the one that’s on the host’s screen.",
+            problem ?: if (joining != null) "This takes a few seconds." else if (games.isEmpty()) "Someone needs to choose Host on their phone first. If anyone’s Quid is newer, the others are offered it." else "Tap the one that’s on the host’s screen.",
             Modifier.padding(top = 10.dp), color = tone.soft,
         )
         if (games.isEmpty() || joining != null) Box(Modifier.fillMaxWidth().padding(top = 70.dp), Alignment.Center) { TurningCoin(170.dp) }
@@ -512,12 +513,20 @@ private fun Standing(seat: Seat, place: Int, you: Boolean, best: Int, order: Int
 }
 
 @Composable
-fun EndedScreen(why: Refusal?, onHome: () -> Unit) {
+fun EndedScreen(why: Refusal?, exchange: Exchange = Exchange(), onGet: () -> Unit = {}, onHome: () -> Unit) {
     val tone = LocalTone.current
-    PaperPage(bottom = { BigButton("OK", onClick = onHome) }) {
+    val newer = exchange.update.takeIf { why == Refusal.DIFFERENT_VERSION }
+    PaperPage(bottom = {
+        if (newer != null) BigButton("Get the new version", onClick = onGet)
+        QuietOrBig(newer != null, onHome)
+    }) {
         val (title, about) = when (why) {
             Refusal.FULL -> "That game is full" to "Up to ${Host.MAX_PLAYERS} people can play at once."
-            Refusal.DIFFERENT_VERSION -> "Different versions" to "Every phone needs the same version of Quid. Install the newest one on them all."
+            Refusal.DIFFERENT_VERSION -> when {
+                newer != null -> "This Quid is too old" to "${newer.from}’s phone has a newer one, and can pass it on."
+                exchange.behind.isNotEmpty() -> "Their Quid is too old" to "${names(exchange.behind.toList())}’s phone is being offered this one. Stay on this screen until it has it, then join again."
+                else -> "Different versions" to "Every phone needs the same version of Quid. Install the newest one on them all."
+            }
             Refusal.REMOVED -> "You’re out of this game" to "The host removed this phone."
             Refusal.CLOSED -> "The game has closed" to "The host has stopped it."
             null -> "Lost the connection" to "This phone couldn’t get back to the host. Move closer, then join again to carry on with your score."
@@ -526,3 +535,6 @@ fun EndedScreen(why: Refusal?, onHome: () -> Unit) {
         Text(about, Modifier.padding(top = 12.dp), color = tone.soft)
     }
 }
+
+@Composable
+private fun QuietOrBig(quiet: Boolean, onHome: () -> Unit) = if (quiet) QuietButton("OK", Modifier.fillMaxWidth(), onClick = onHome) else BigButton("OK", onClick = onHome)

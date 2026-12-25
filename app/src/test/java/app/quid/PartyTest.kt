@@ -13,8 +13,11 @@ import app.quid.core.Question
 import app.quid.core.Reply
 import app.quid.core.Refusal
 import app.quid.core.Stage
+import app.quid.core.Shop
+import app.quid.core.Update
 import app.quid.core.Streams
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -25,7 +28,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 /** Two ends of one connection on this computer. */
 private fun ends(): Pair<Streams, Streams> = java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress()).use { door ->
@@ -165,6 +170,39 @@ class PartyTest {
         until("over") { (all - guests[2]).all { it.view!!.stage == Stage.OVER } }
         assertEquals(5, ann.view!!.seats.first { it.key == ann.view!!.you }.score)
         assertTrue("${ann.view!!.awards}", Award(Prize.FAST, ann.view!!.you, 412) in ann.view!!.awards && Award(Prize.BONUS, ann.view!!.you, 3) in ann.view!!.awards)
+    }
+
+    /** A version of Quid, with [new] in it and a lot that's always the same. */
+    private inner class Pretend(override val build: Int, new: Int) : Shop {
+        override val version = "0.1.$build"
+        override val dir: File = File(app.filesDir, "updates-$build-${System.nanoTime()}")
+        private val apk = File.createTempFile("quid", ".apk").apply { deleteOnExit(); writeBytes(Random(new).nextBytes(400_000) + Random(1).nextBytes(3_000_000)) }
+        override fun file() = apk
+        override fun check(file: File, build: Int): String? = null
+    }
+
+    @Test fun `a new version passes from phone to phone, whichever has it`() {
+        for (hostHasIt in listOf(true, false)) {
+            val old = Pretend(31, 5)
+            val new = Pretend(32, 6)
+            fun phone(shop: Shop) = PartyModel(app, shop) { air.Phone().also { radios += it } }.also { phones += it }
+            val host = phone(if (hostHasIt) new else old).also { it.host("Hetty", "Quizmas", 11, emptyMap()) }
+            val guest = phone(if (hostHasIt) old else new).also { it.look("Ann") { emptyMap() }; it.join(it.games.single()) }
+            val (behind, ahead) = if (hostHasIt) guest to host else host to guest
+            until("it's offered") { behind.exchange.update?.stage == Update.Stage.OFFERED }
+            assertEquals(if (hostHasIt) "Hetty" else "Ann", behind.exchange.update!!.from)
+            until("the other knows") { ahead.exchange.behind == setOf(if (hostHasIt) "Ann" else "Hetty") }
+            assertNull(ahead.exchange.update)
+            // They're in the same game, and can play while it's coming.
+            until("in") { host.view!!.seats.size == 2 && guest.step == Step.IN }
+            behind.getUpdate()
+            host.start(pool, 5, 20_000, setOf(Form.CHOICE))
+            until("they're playing") { guest.view!!.stage == Stage.OPEN }
+            until("it's here") { behind.exchange.update?.stage == Update.Stage.READY }
+            assertArrayEquals(new.file().readBytes(), behind.exchange.update!!.file!!.readBytes())
+            assertEquals(Step.IN, guest.step)
+            host.leave(); guest.leave()
+        }
     }
 
     @Test fun `closing the game tells everyone, and being removed tells one`() {

@@ -484,7 +484,7 @@ fun AboutScreen(
         Text(
             "Quid doesn’t have Android’s internet permission, so it can’t go online. In a game with buzzers, the phones connect straight " +
                 "to each other over Bluetooth, encrypted. The host’s phone is told your name and which questions you’ve seen, so that " +
-                "nobody gets a repeat, and forgets them when the game closes. The game’s name and picture can be seen by any phone nearby. When you play hands-free, this phone turns what it hears " +
+                "nobody gets a repeat, and forgets them when the game closes. The game’s name and picture can be seen by any phone nearby. If one of you has a newer Quid, the others are offered it from that phone, and it’s only taken if it’s signed with the same key. When you play hands-free, this phone turns what it hears " +
                 "into words by itself. The sound is never saved. The microphone is on while it’s asking you something and waiting for the answer, and off outside the game.",
             color = tone.soft,
         )

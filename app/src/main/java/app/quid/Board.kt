@@ -1,5 +1,7 @@
 package app.quid
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -122,6 +124,7 @@ data class Board(
 /** How hurried the tune should be with [left] of [limit] to go. */
 fun hurry(left: Long?, limit: Long?): Float = if (left == null || limit == null) 0.12f else (1f - left / limit.toFloat()).coerceIn(0f, 1f)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable ColumnScope.() -> Unit = {}, foot: @Composable ColumnScope.() -> Unit) {
     val tone = LocalTone.current
@@ -183,7 +186,7 @@ fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable Colu
                     rotate((1 - t) * -50f, Offset(side / 2, side / 2)) {
                         scale(t.coerceAtLeast(0.01f), Offset(side / 2, side / 2)) {
                             if (strong) emblem(board.category, inks, drift.floatValue, side)
-                            else emblem(board.category, Inks(lerp(ground, inks.deep, 0.22f), lerp(ground, inks.mid, 0.2f), lerp(ground, inks.light, 0.25f), lerp(ground, inks.pop, 0.25f)), drift.floatValue, side)
+                            else watermark(board.category, inks, drift.floatValue, side, tone.dark)
                         }
                     }
                 }
@@ -212,7 +215,7 @@ fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable Colu
                 },
                 pinned = foot, scroll = scroll,
             ) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     Column {
                         Text(board.category.title, fontSize = 20.sp, fontWeight = FontWeight.W900)
                         Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
@@ -220,9 +223,10 @@ fun BoardScreen(board: Board, onAnswer: (Reply) -> Unit, strip: @Composable Colu
                             Text(board.level.title, fontSize = 15.sp, lineHeight = 18.sp)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // One above the other if the text's too big for both.
+                    FlowRow(Modifier.weight(1f), Arrangement.spacedBy(10.dp, Alignment.End), Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         if (board.worth > 1) Text("Double points", Modifier.arrive(board.key).clip(Corner).background(tone.coin().face).padding(horizontal = 10.dp, vertical = 5.dp), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.W900)
-                        Text(board.place, fontWeight = FontWeight.W700)
+                        Text(board.place, softWrap = false, fontWeight = FontWeight.W700)
                     }
                 }
                 strip()
@@ -274,7 +278,8 @@ private class Stagehand {
     fun side(on: Density): Pair<Float, Boolean> = with(on) {
         val gap = answers - question
         val room = gap > whole.width * 0.24f
-        (if (room) (gap * 1.06f).coerceIn(130.dp.toPx(), 280.dp.toPx()) else 230.dp.toPx()) to room
+        // It moves a little as the phone's tilted, and mustn't reach the words when it does.
+        (if (room) (gap - 14.dp.toPx()).coerceAtMost(280.dp.toPx()) else 230.dp.toPx()) to room
     }
 }
 

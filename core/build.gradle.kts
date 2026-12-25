@@ -22,5 +22,5 @@ tasks.test {
 
 // Where the recordings for EchoTest are, if there are any.
 tasks.test {
-    for (name in listOf("quid.echo")) providers.gradleProperty(name).orNull?.let { jvmArgs("-D$name=$it"); testLogging.showStandardStreams = true; outputs.upToDateWhen { false } }
+    for (name in listOf("quid.echo", "quid.apks")) providers.gradleProperty(name).orNull?.let { jvmArgs("-D$name=$it"); testLogging.showStandardStreams = true; outputs.upToDateWhen { false } }
 }

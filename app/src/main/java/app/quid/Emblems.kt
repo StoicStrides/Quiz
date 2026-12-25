@@ -1,5 +1,9 @@
 package app.quid
 
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
@@ -39,6 +43,21 @@ private const val PI2 = 2 * PI.toFloat()
 /** A subject's picture. It moves with [time], in seconds, and [size] should be square. */
 @Composable
 fun Emblem(category: Category, inks: Inks, time: FloatState, modifier: Modifier) = Canvas(modifier) { emblem(category, inks, time.floatValue) }
+
+/**
+ * The same picture as a watermark in the paper, for words to go over. It's darker than dark paper and lighter than light paper,
+ * whatever colours are in it, so it can only make the words easier to read.
+ */
+fun DrawScope.watermark(category: Category, c: Inks, t: Float, side: Float, dark: Boolean) = drawIntoCanvas { canvas ->
+    val w = if (dark) 0f else 255f
+    // Strongest where the picture's darkest, so that its lines still show.
+    val paint = Paint().apply {
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, w, 0f, 0f, 0f, 0f, w, 0f, 0f, 0f, 0f, w, -0.09f, -0.18f, -0.03f, 0.42f, 0f)))
+    }
+    canvas.saveLayer(Rect(-side * 0.2f, -side * 0.2f, side * 1.2f, side * 1.2f), paint)
+    emblem(category, c, t, side)
+    canvas.restore()
+}
 
 /** Each picture is drawn on a square of 200 by 200. */
 fun DrawScope.emblem(category: Category, c: Inks, t: Float, side: Float = size.minDimension) = scale(side / 200f, Offset.Zero) {

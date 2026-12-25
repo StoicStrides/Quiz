@@ -40,6 +40,12 @@
   but not make up for knowing nothing.
 - **Sounds are made, not recorded.** `Sounds.kt` works each one out from sines and noise. The thinking music is written as it goes
   along, and gets quicker as the time runs out. Only the host's phone plays it, because several would never keep time together.
+- **Updates pass from phone to phone.** Quid can't look for new versions online, because it can't go online. But a version only
+  matters when phones meet to play, so that's when they compare. `Updater` splits the app into pieces by its content, as Homing
+  does, and only sends the ones the other phone hasn't got: 3 MB out of 405 between two typical versions. Its messages are kept apart
+  from the game's and never change, so any two versions can understand each other.
+- **Words come first.** A subject's picture only prints at full strength where there's room for it. Behind words it's a watermark, which
+  can only make them easier to read, and a test checks that for every picture.
 - **It can be talked over.** `Echo` takes Quid's own voice out of what the microphone hears, using a filter that learns how the
   speaker sounds from there. When somebody seems to be talking, `Booth` drops Quid's voice for a moment to make sure, then
   stops. If a few of its own words still get through, `Ear` leaves them out, because it knows what it was reading. The timer

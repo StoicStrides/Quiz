@@ -18,7 +18,9 @@ class Line(
     private val onOpen: (Line) -> Unit,
     private val onMessage: (Line, Message) -> Unit,
     private val onClosed: (Line) -> Unit,
-) : Wire, Pipe.Handler {
+    /** Something about versions. It comes on the connection's own thread. */
+    private val onNews: (Line, ByteArray) -> Unit = { _, _ -> },
+) : Wire, Courier, Pipe.Handler {
     private val done = AtomicBoolean()
     @Volatile private var pipe: Pipe? = null
 
@@ -40,6 +42,11 @@ class Line(
         pipe?.post(DATA, message.bytes())
     }
 
+    /** Kept apart from the game, because phones with different versions have to understand it. */
+    override fun news(bytes: ByteArray) {
+        pipe?.post(NEWS, bytes)
+    }
+
     /** Lets what has already been sent go out first. */
     override fun close() {
         val open = pipe ?: return run { runCatching { streams.close() }; finish() }
@@ -49,8 +56,10 @@ class Line(
     override fun onUp(pipe: Pipe) = main { onOpen(this) }
 
     override fun onFrame(pipe: Pipe, type: Int, data: ByteBuffer) {
-        if (type != DATA) return
-        val message = Message.read(ByteArray(data.remaining()).also { data.get(it) })
+        if (type != DATA && type != NEWS) return
+        val bytes = ByteArray(data.remaining()).also { data.get(it) }
+        if (type == NEWS) return onNews(this, bytes)
+        val message = Message.read(bytes)
         main { onMessage(this, message) }
     }
 
@@ -63,5 +72,6 @@ class Line(
     private companion object {
         const val DATA = 1
         const val LAST = 2
+        const val NEWS = 3
     }
 }

@@ -46,7 +46,10 @@ import app.quid.core.Question
 import app.quid.core.Seat
 import app.quid.core.Stage
 import app.quid.core.Turn
+import app.quid.core.Update
 import app.quid.core.View
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -119,7 +122,7 @@ class ScreenTest {
         "1-home", "2-question", "3-right", "4-wrong", "5-long", "6-song", "7-score", "8-settings", "9-join", "a-looking", "b-found",
         "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table", "k-look", "l-out", "m-lost-race", "n-flag",
     ) + (Form.entries - Form.CHOICE).flatMap { f -> listOf("open", "right", "wrong", "buzz", "held").map { "form-${f.name.lowercase()}-$it" } } +
-        listOf("host-home", "party-roll", "party-double", "party-table", "solo-score") + Mini.entries.flatMap { m -> listOf("intro", "play", "result").map { "mini-${m.name.lowercase()}-$it" } } + listOf("mini-party-result", "mini-party-wait", "voice-mini", "voice-home", "voice-load", "voice-read", "voice-listen", "voice-type", "voice-told", "voice-score")
+        listOf("words-arts", "words-food", "words-sport", "host-home", "party-roll", "party-double", "party-table", "solo-score") + Mini.entries.flatMap { m -> listOf("intro", "play", "result").map { "mini-${m.name.lowercase()}-$it" } } + listOf("mini-party-result", "mini-party-wait", "voice-mini", "voice-home", "voice-load", "voice-read", "voice-listen", "voice-type", "voice-told", "voice-score")
 
     @Test @Config(qualifiers = "w411dp-h1900dp-xhdpi")
     fun `pictures of the long pages in full`() = draw("tall-", listOf("1-home", "host-home", "voice-home", "8-settings"))
@@ -155,6 +158,11 @@ class ScreenTest {
                         "l-out" -> Party(again.copy(you = "h"))
                         "m-lost-race" -> Party(held.copy(you = "c", behind = mapOf("c" to 84L, "h" to 410L)))
                         "n-flag" -> Party(open.copy(level = Level.EASY, text = "🇫🇷 Whose flag is this?", options = listOf("France", "Italy", "Netherlands", "Luxembourg")))
+                        "words-arts", "words-food", "words-sport" -> {
+                            // The longest question there is about it.
+                            val q = pack.filter { Form.CHOICE in it.forms && it.category.name.startsWith(name.substringAfter('-').uppercase()) }.maxBy { it.text.length }
+                            GameScreen(Game(Picker(Random(2)).pick(listOf(q), 1, emptyList(), setOf(Form.CHOICE)), listOf(QuidModel.ME), 20_000), false, {}, {})
+                        }
                         "party-roll" -> Party(won.copy(seats = seats.map { if (it.key == "a") it.copy(score = 6, streak = 4) else it }))
                         "party-double" -> Party(open.copy(turn = Turn(1, 9, 0), worth = 2))
                         "party-table" -> TableScreen(open.copy(stage = Stage.OVER, you = "h", awards = listOf(Award(Prize.FAST, "a", 412), Award(Prize.STREAK, "h", 4), Award(Prize.STEAL, "c", 2), Award(Prize.BONUS, "h", 6), Award(Prize.NEAR, "b", 1))), {}, {}, {})
@@ -438,6 +446,43 @@ class ScreenTest {
         rule.onNodeWithContentDescription("Music").performClick()
         rule.waitForIdle()
         assertEquals(1 + Category.MUSIC.ordinal, choices.picture)
+    }
+
+    @Test fun `a new version is offered once, and installed without being asked twice`() {
+        val file = File(rule.activity.filesDir, "updates/40.apk").apply { parentFile!!.mkdirs(); writeText("quid") }
+        var update by mutableStateOf<Update?>(null)
+        var got = 0
+        var stopped = 0
+        fun at(stage: Update.Stage, needed: Long = 0, got: Long = 0, build: Int = 40) = Update(build, "0.1.$build", "Hetty", stage, needed, got, file.takeIf { stage == Update.Stage.READY }, "There isn’t enough room. Free up about 0.9 GB and try again.")
+        rule.setContent { Look { Shown { Updating(update, { got++ }, { stopped++ }) } } }
+        fun shoot(name: String) { rule.waitForIdle(); shootTop("update-$name") }
+        update = at(Update.Stage.OFFERED); shoot("offered")
+        rule.onNodeWithText("Not now").performClick()
+        rule.onAllNodesWithText("There’s a new version of Quid").assertCountEquals(0)
+        update = at(Update.Stage.OFFERED, build = 41)
+        rule.onNodeWithText("Get it").performClick()
+        assertEquals(1, got)
+        update = at(Update.Stage.GETTING); shoot("starting")
+        update = at(Update.Stage.GETTING, 3_100_000, 1_400_000); shoot("getting")
+        rule.onNodeWithText("1.4 of 3.1 MB", substring = true).assertExists()
+        update = at(Update.Stage.WAITING, 3_100_000, 1_400_000); shoot("waiting")
+        rule.onNodeWithText("Stop").performClick()
+        assertEquals(1, stopped)
+        val phone = org.robolectric.Shadows.shadowOf(rule.activity)
+        assertNull(phone.peekNextStartedActivity())
+        update = at(Update.Stage.READY); shoot("ready")
+        val ask = phone.nextStartedActivity
+        assertEquals("content://app.quid.updates/updates/40.apk", ask.data.toString())
+        assertEquals("application/vnd.android.package-archive", ask.type)
+        assertTrue(ask.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        // Only once by itself.
+        rule.waitForIdle()
+        assertNull(phone.peekNextStartedActivity())
+        rule.onNodeWithText("Install").performClick()
+        assertNotNull(phone.nextStartedActivity)
+        update = at(Update.Stage.FAILED); shoot("failed")
+        rule.onNodeWithText("Try again").performClick()
+        assertEquals(2, got)
     }
 
     /** What's on top of everything, which [View.draw][android.view.View.draw] on the activity wouldn't have. */

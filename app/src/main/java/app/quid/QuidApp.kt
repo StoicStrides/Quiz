@@ -138,8 +138,8 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
             "partymini" -> PartyMini(now.view!!, party::mark) { party.next() }
             "score" -> ScoreScreen(now.game!!, onAgain = begin, onHome = model::leave, voice = master?.let { m -> { VoiceBar(m.talk, { m.level }, m.heard, answered = true, over = true) } })
             "looking" -> LookingScreen(party.games, party.joining, party.problem, party::join, party::leave)
-            "ended" -> EndedScreen(party.refusal, party::leave)
-            "lobby" -> LobbyScreen(now.view!!, party.problem, onStart = { party.begin(model) }, party::remove, onLeave = { leaving = true })
+            "ended" -> EndedScreen(party.refusal, party.exchange, party::getUpdate, party::leave)
+            "lobby" -> LobbyScreen(now.view!!, party.problem ?: party.exchange.behind.takeIf { it.isNotEmpty() }?.let { "${names(it.toList())} can get this version of Quid from your phone." }, onStart = { party.begin(model) }, party::remove, onLeave = { leaving = true })
             "party" -> now.view!!.let { v ->
                 PartyScreen(
                     v, party.step == Step.LOST, v.id in model.removed,
@@ -168,6 +168,9 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
         }
     }
 
+    // Not in the middle of a game, unless it's one that's being put together.
+    if (!leaving && scene.kind in CALM) Updating(party.exchange.update, party::getUpdate, party::stopUpdate)
+
     if (leaving) {
         val inParty = game == null
         val hosting = inParty && party.hosting
@@ -188,6 +191,7 @@ private fun PartyModel.begin(model: QuidModel) {
     start(model.pool, model.choices.count, model.choices.seconds.takeIf { it > 0 }?.times(1000L), model.choices.playable, model.choices.playableMinis)
 }
 
+private val CALM = setOf("home", "settings", "looking", "lobby", "table", "ended")
 private val NEARBY = arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
 private val MICROPHONE = arrayOf(Manifest.permission.RECORD_AUDIO)
 private const val HEAR = "Quid needs to hear you"

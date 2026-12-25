@@ -23,7 +23,11 @@ class Guest(
         when (message) {
             is Message.Table -> message.view.let { view = it; onView(it) }
             is Message.Ping -> from.send(Message.Pong(message.stamp))
-            is Message.No -> { leave(); onRefused(message.why) }
+            is Message.No -> {
+                // With a different version, there might be an update to pass on first.
+                if (message.why == Refusal.DIFFERENT_VERSION) wire = null else leave()
+                onRefused(message.why)
+            }
             else -> {}
         }
     }

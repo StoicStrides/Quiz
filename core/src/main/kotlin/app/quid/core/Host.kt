@@ -93,7 +93,8 @@ class Host(
             wire.send(Message.No(why))
             wire.close()
         }
-        if (hello.version != VERSION) return refuse(Refusal.DIFFERENT_VERSION)
+        // It's left open, because one of them may want the other's version.
+        if (hello.version != VERSION) return wire.send(Message.No(Refusal.DIFFERENT_VERSION))
         if (hello.id in removed || hello.id == me || hello.id.isEmpty()) return refuse(Refusal.REMOVED)
         val name = tidy(hello.name)
         // Someone who's coming back gets their old place. If their phone restarted, it's known by its name.
