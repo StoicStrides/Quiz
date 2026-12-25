@@ -274,7 +274,7 @@ class Host(
             stage = if (shown != null) Stage.SHOWN else if (running.holder != null) Stage.HELD else Stage.OPEN,
             total = running.questions.size, limitMs = running.limitMs, leftMs = running.leftMs,
             answerMs = running.answerMs, holder = running.holder,
-            id = asked.question.id, category = asked.question.category, text = asked.question.text, options = asked.options,
+            id = asked.question.id, category = asked.question.category, level = asked.question.level, text = asked.question.text, options = asked.options,
             picks = running.picks, right = if (shown != null) asked.right else null, winner = shown?.winner, behind = behind,
         )
     }

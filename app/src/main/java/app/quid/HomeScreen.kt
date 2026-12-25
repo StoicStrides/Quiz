@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.quid.core.Category
 import app.quid.core.Host
+import app.quid.core.Level
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -67,7 +68,8 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
     val tone = LocalTone.current
     Page(
         Modifier.background(tone.back),
-        bottom = {
+        bottom = { QuietButton("Settings", Modifier.align(Alignment.CenterHorizontally), onAbout) },
+        pinned = {
             val named = choices.way == Way.SOLO || choices.name.isNotBlank()
             BigButton(
                 when {
@@ -76,9 +78,8 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                     choices.way == Way.HOST -> "Host a game"
                     else -> "Find a game"
                 },
-                enabled = ready && named && (choices.way == Way.JOIN || choices.categories.isNotEmpty()), onClick = onStart,
+                enabled = ready && named && (choices.way == Way.JOIN || choices.categories.isNotEmpty() && choices.levels.isNotEmpty()), onClick = onStart,
             )
-            QuietButton("Settings", Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp), onAbout)
         },
     ) {
         Title()
@@ -89,6 +90,7 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
                 !ready -> " "
                 choices.way == Way.JOIN -> "Join a game on a phone nearby"
                 choices.categories.isEmpty() -> "Choose at least one subject"
+                choices.levels.isEmpty() -> "Choose at least one level"
                 unseen == 0 -> "You’ve seen all of these. The oldest will come round again."
                 else -> "${rolling.grouped()} questions you haven’t seen"
             },
@@ -118,8 +120,20 @@ fun HomeScreen(choices: Choices, ready: Boolean, unseen: Int, onChoose: (Choices
             for (pair in Category.entries.chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (category in pair) {
                     val on = category in choices.categories
-                    Subject(category, on, Modifier.weight(1f)) {
+                    Pick(category.title, tone.color(category), Ink, on, Modifier.weight(1f)) {
                         onChoose(choices.copy(categories = if (on) choices.categories - category else choices.categories + category))
+                    }
+                }
+            }
+        }
+        Heading("Level")
+        val stacked = LocalDensity.current.fontScale > 1.3f
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (some in Level.entries.chunked(if (stacked) 1 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (level in some) {
+                    val on = level in choices.levels
+                    Pick(level.title, tone.ink, tone.back, on, Modifier.weight(1f)) {
+                        onChoose(choices.copy(levels = if (on) choices.levels - level else choices.levels + level))
                     }
                 }
             }
@@ -169,19 +183,20 @@ private fun NameField(name: String, onName: (String) -> Unit) {
     )
 }
 
+/** A subject or a level, which can be on or off whatever the others are. */
 @Composable
-private fun Subject(category: Category, on: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+private fun Pick(title: String, color: Color, onColor: Color, on: Boolean, modifier: Modifier, onToggle: () -> Unit) {
     val tone = LocalTone.current
-    val ink = if (on) Ink else tone.soft
+    val ink = if (on) onColor else tone.soft
     val press = rememberPress(0.93f)
-    val fill by animateColorAsState(tone.color(category).copy(alpha = if (on) 1f else 0f), tween(200), label = "fill")
+    val fill by animateColorAsState(color.copy(alpha = if (on) 1f else 0f), tween(200), label = "fill")
     Surface(
         modifier.then(press.shrink()).clip(Corner).toggleable(on, press.source, LocalIndication.current, role = Role.Checkbox) { Feel.toggle(it); onToggle() },
         shape = Corner, color = fill, contentColor = ink,
-        border = BorderStroke(1.5.dp, if (on) tone.color(category) else tone.ink.copy(alpha = 0.3f)),
+        border = BorderStroke(1.5.dp, if (on) color else tone.ink.copy(alpha = 0.3f)),
     ) {
         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(category.title, Modifier.weight(1f), fontWeight = FontWeight.W700)
+            Text(title, Modifier.weight(1f), fontWeight = FontWeight.W700)
             if (on) Tick(ink, 16.dp)
         }
     }
@@ -208,7 +223,7 @@ private fun Turn(title: String, about: String, on: Boolean, onTurn: (Boolean) ->
 
 @Composable
 fun AboutScreen(
-    choices: Choices, checked: Int, extra: Int, seenAny: Boolean, removed: Int,
+    choices: Choices, total: Int, seenAny: Boolean, removed: Int,
     onChoose: (Choices) -> Unit, onForget: () -> Unit, onRestore: () -> Unit, onSend: () -> Unit, onLook: () -> Unit, onBack: () -> Unit,
 ) {
     val tone = LocalTone.current
@@ -229,14 +244,9 @@ fun AboutScreen(
         Heading("Vibration")
         OneOf(listOf(0 to "Off", 1 to "Light", 2 to "Full"), choices.vibration) { onChoose(choices.copy(vibration = it)); Feel.right() }
         Turn("Sounds", "Not while your phone is on silent or vibrate.", choices.sounds) { onChoose(choices.copy(sounds = it)) }
-        Turn(
-            "Unchecked questions",
-            "There are ${checked.grouped()} checked questions. This adds ${extra.grouped()} more that nobody has read, so some will be odd or wrong.",
-            choices.extra,
-        ) { onChoose(choices.copy(extra = it)) }
 
         Heading("What you’ve seen")
-        Text("Quid notes which questions this phone has shown, so they don’t come back until you’ve been through the rest.", color = tone.soft)
+        Text("There are ${total.grouped()} questions. Quid notes which ones this phone has shown, so they don’t come back until you’ve been through the rest.", color = tone.soft)
         if (seenAny) QuietButton("Forget what I’ve seen") { asking = true }
 
         Heading("Removed questions")
@@ -263,9 +273,12 @@ fun AboutScreen(
 
         Heading("Credits")
         Text(
-            "Some questions come from OpenTriviaQA (github.com/uberspot/OpenTriviaQA), used under the Creative Commons " +
-                "Attribution-ShareAlike 4.0 licence. Many were reworded, corrected or left out. The typeface is Gabarito by " +
-                "The Gabarito Project Authors, under the SIL Open Font License 1.1.",
+            "Many questions were made from Wikipedia, OpenTriviaQA and goodbooks-10k, which are shared under Creative Commons " +
+                "Attribution-ShareAlike licences, and from mledoze/countries, under the Open Database License. They were chosen, " +
+                "reworded and corrected for Quid, and are shared the same way at github.com/StoicStrides/Quiz. Others were made from " +
+                "GeoNames (CC BY 4.0), Pantheon, OurAirports, TidyTuesday, Periodic-Table-JSON, corpora and WordNet 3.1, " +
+                "copyright Princeton University. Film questions use data from TMDB, which hasn’t endorsed or certified Quid. " +
+                "The typeface is Gabarito by The Gabarito Project Authors, under the SIL Open Font License 1.1.",
             color = tone.soft,
         )
     }

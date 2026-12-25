@@ -210,7 +210,7 @@ fun PartyScreen(
         if (view.stage == Stage.HELD) if (mine) Feel.buzzed(seat) else Feel.beaten()
     }
     val board = Board(
-        key = view.turn.copy(go = 0), category = view.category, text = view.text, options = view.options,
+        key = view.turn.copy(go = 0), category = view.category, level = view.level, text = view.text, options = view.options,
         marks = view.options.indices.map { i ->
             when {
                 i == view.right -> Mark.RIGHT

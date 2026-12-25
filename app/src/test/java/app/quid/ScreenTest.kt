@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import app.quid.core.Asked
 import app.quid.core.Category
 import app.quid.core.Game
+import app.quid.core.Level
 import app.quid.core.Move
 import app.quid.core.Question
 import app.quid.core.Seat
@@ -36,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 private fun ask(category: Category, text: String, right: Int, vararg options: String) =
-    Asked(Question(text, category, null, text, options[right], options.filterIndexed { i, _ -> i != right }), options.toList())
+    Asked(Question(text, category, null, Level.MEDIUM, text, options[right], options.filterIndexed { i, _ -> i != right }), options.toList())
 
 private val asked = listOf(
     ask(Category.NATURE, "What is a baby hare called?", 2, "Pup", "Fawn", "Leveret", "Kid"),
@@ -56,7 +57,7 @@ private val done = song.go(say(1), Move.Next)
 
 private val seats = listOf(Seat("h", "Hetty", 2, true), Seat("a", "Ann", 3, true), Seat("b", "Bob", 0, false), Seat("c", "Catherine", 1, true))
 private val open = View(
-    47, "a", "h", seats, Stage.OPEN, Turn(1, 5, 0), 10, 20_000, 14_200, 0, null, "0000000001", Category.GEOGRAPHY,
+    47, "a", "h", seats, Stage.OPEN, Turn(1, 5, 0), 10, 20_000, 14_200, 0, null, "0000000001", Category.GEOGRAPHY, Level.MEDIUM,
     asked[1].question.text, asked[1].options,
 )
 private val held = open.copy(stage = Stage.HELD, holder = "a", answerMs = 5_000)
@@ -81,7 +82,7 @@ class ScreenTest {
 
     private val names = listOf(
         "1-home", "2-question", "3-right", "4-wrong", "5-long", "6-song", "7-score", "8-settings", "9-join", "a-looking", "b-found",
-        "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table", "k-look", "l-out", "m-lost-race",
+        "c-lobby", "d-buzzer", "e-buzzer-film", "f-first", "g-other", "h-again", "i-won", "j-table", "k-look", "l-out", "m-lost-race", "n-flag",
     )
 
     private fun draw(prefix: String) {
@@ -93,14 +94,14 @@ class ScreenTest {
             Look(style, dark) {
                 Shown {
                     when (name) {
-                        "1-home" -> HomeScreen(Choices(categories = Category.entries.toSet() - Category.SPORT - Category.FOOD), true, 2_644, {}, {}, {})
+                        "1-home" -> HomeScreen(Choices(categories = Category.entries.toSet() - Category.SPORT - Category.FOOD, levels = setOf(Level.EASY, Level.MEDIUM)), true, 12_644, {}, {}, {})
                         "2-question" -> GameScreen(fresh.go(Move.Wait(6_400)), false, {}, {})
                         "3-right" -> GameScreen(right, false, {}, {})
                         "4-wrong" -> GameScreen(wrong, false, {}, {})
                         "5-long" -> GameScreen(long, false, {}, {})
                         "6-song" -> GameScreen(song, false, {}, {})
                         "7-score" -> ScoreScreen(done, {}, {})
-                        "8-settings" -> AboutScreen(Choices(), 3_060, 7_472, true, 2, {}, {}, {}, {}, {}, {})
+                        "8-settings" -> AboutScreen(Choices(), 15_304, true, 2, {}, {}, {}, {}, {}, {})
                         "k-look" -> LookScreen(Choices(style = style), {}, {})
                         "9-join" -> HomeScreen(Choices(way = Way.JOIN, name = "Ann"), true, 2_644, {}, {}, {})
                         "a-looking" -> LookingScreen(emptyList(), null, null, {}, {})
@@ -114,6 +115,7 @@ class ScreenTest {
                         "i-won" -> Party(won.copy(host = "a"))
                         "l-out" -> Party(again.copy(you = "h"))
                         "m-lost-race" -> Party(held.copy(you = "c", behind = mapOf("c" to 84L, "h" to 410L)))
+                        "n-flag" -> Party(open.copy(level = Level.EASY, text = "🇫🇷 Whose flag is this?", options = listOf("France", "Italy", "Netherlands", "Luxembourg")))
                         "j-table" -> TableScreen(open.copy(stage = Stage.OVER, you = "h"), {}, {}, {})
                     }
                 }

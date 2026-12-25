@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.quid.core.Category
+import app.quid.core.Level
 import app.quid.core.Move
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -63,13 +64,13 @@ class ModelTest {
     }
 
     @Test fun `the choices are kept and used`() {
-        open().choose(Choices(20, 0, setOf(Category.FOOD, Category.SPORT), extra = true))
+        open().choose(Choices(20, 0, setOf(Category.FOOD, Category.SPORT), setOf(Level.HARD)))
         val quid = open()
-        assertEquals(Choices(20, 0, setOf(Category.FOOD, Category.SPORT), extra = true), quid.choices)
+        assertEquals(Choices(20, 0, setOf(Category.FOOD, Category.SPORT), setOf(Level.HARD)), quid.choices)
         quid.start()
         assertEquals(20, quid.game!!.questions.size)
         assertNull(quid.game!!.limitMs)
-        assertTrue(quid.game!!.questions.all { it.question.category in quid.choices.categories })
+        assertTrue(quid.game!!.questions.all { it.question.category in quid.choices.categories && it.question.level == Level.HARD })
     }
 
     @Test fun `a removed question stays away until it's put back`() {
@@ -87,12 +88,10 @@ class ModelTest {
         assertEquals(total, open().unseen)
     }
 
-    @Test fun `unchecked questions are only used when asked for`() {
+    @Test fun `each level has its own questions and together they're all of them`() {
         val quid = open()
-        assertFalse(quid.choices.extra)
-        assertEquals(quid.checkedCount, quid.unseen)
-        quid.choose(quid.choices.copy(extra = true))
-        assertEquals(quid.checkedCount + quid.extraCount, quid.unseen)
+        assertEquals(quid.total, quid.unseen)
+        assertEquals(quid.total, Level.entries.sumOf { quid.choose(quid.choices.copy(levels = setOf(it))); quid.unseen })
     }
 
     @Test fun `Quid can't go online`() {

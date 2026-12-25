@@ -112,7 +112,7 @@ fun QuidApp(model: QuidModel, party: PartyModel) = Shown {
             "settings" -> {
                 val context = LocalContext.current
                 AboutScreen(
-                    choices, model.checkedCount, model.extraCount, model.seenAny, model.removed.size,
+                    choices, model.total, model.seenAny, model.removed.size,
                     model::choose, model::forgetSeen, model::restoreRemoved,
                     onSend = {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, model.removedAsText())

@@ -2,6 +2,7 @@ package app.quid
 
 import android.content.Context
 import app.quid.core.Category
+import app.quid.core.Level
 import app.quid.core.Question
 import java.io.File
 
@@ -14,8 +15,7 @@ data class Choices(
     /** Seconds for each question, or 0 for no limit. */
     val seconds: Int = 20,
     val categories: Set<Category> = Category.entries.toSet(),
-    /** Whether to use the questions that nobody has checked as well. */
-    val extra: Boolean = false,
+    val levels: Set<Level> = Level.entries.toSet(),
     val way: Way = Way.SOLO,
     /** What the other players see. */
     val name: String = "",
@@ -40,7 +40,7 @@ class Store(private val context: Context) {
                 count = prefs.getInt("count", 10),
                 seconds = prefs.getInt("seconds", 20),
                 categories = Category.entries.filter { codes == null || it.code in codes }.toSet(),
-                extra = prefs.getBoolean("extra", false),
+                levels = prefs.getStringSet("levels", null).let { chosen -> Level.entries.filter { chosen == null || it.name in chosen }.toSet() },
                 way = Way.entries.getOrElse(prefs.getInt("way", 0)) { Way.SOLO },
                 name = prefs.getString("name", null).orEmpty(),
                 vibration = prefs.getInt("vibration", 2),
@@ -58,7 +58,7 @@ class Store(private val context: Context) {
             .putInt("count", value.count)
             .putInt("seconds", value.seconds)
             .putStringSet("categories", value.categories.map { it.code }.toSet())
-            .putBoolean("extra", value.extra)
+            .putStringSet("levels", value.levels.map { it.name }.toSet())
             .putInt("way", value.way.ordinal)
             .putString("name", value.name)
             .putInt("vibration", value.vibration)
@@ -72,8 +72,8 @@ class Store(private val context: Context) {
     private inline fun <reified T : Enum<T>> pick(key: String, usual: T): T =
         enumValues<T>().firstOrNull { it.name == prefs.getString(key, null) } ?: usual
 
-    fun pack(name: String): List<Question> =
-        context.assets.open("$name.tsv").bufferedReader().useLines { Question.read(it) }
+    fun questions(): List<Question> =
+        context.assets.open("questions.tsv").bufferedReader().useLines { Question.read(it) }
 
     /** When each question was last seen. A line is added each time, so nothing is lost if the phone dies. */
     fun seen(): Map<String, Long> = lines(seenFile).mapNotNull { line ->

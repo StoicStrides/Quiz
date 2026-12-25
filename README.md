@@ -50,19 +50,12 @@ Vibration and sounds are in **Settings**. Quid also follows Android's "Remove an
 
 ## The questions
 
-`questions/build.py` makes two packs, which go inside the app:
+There are about 15,300, each marked easy, medium or hard. `questions/build.py` puts them together from the files in
+[`questions`](questions/README.md), where you'll find how each one was made and checked, and where the facts come from.
 
-| Pack | From |
-|---|---|
-| checked | `written.txt` and the `facts-*.txt` tables, which were written for Quid, and the questions from OpenTriviaQA that are listed in `checked.tsv` |
-| extra | More from OpenTriviaQA that has only been filtered by rules. It's off unless you turn it on |
-
-To fix a question from OpenTriviaQA, add the new wording after its id in `checked.tsv`. To drop one, move its id to
-`rejected.txt`. The app's **Share the list** gives the ids of the ones you've removed.
-
-[OpenTriviaQA](https://github.com/uberspot/OpenTriviaQA) is under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and so are the packs made from it. Apart
-from the ones reworded in `checked.tsv`, its questions aren't copied into this repo; the build fetches them.
+To fix or drop a question, find its id (the app's **Share the list** gives the ids of the ones you've removed) in `made.tsv`
+or `checked.tsv` and change or delete its line. The ones in `written.txt` and `facts-*.txt` have no ids there, so search
+for the words.
 
 ## Build it yourself
 

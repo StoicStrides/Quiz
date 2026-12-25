@@ -10,7 +10,7 @@ import kotlin.random.Random
 
 class CoreTest {
     private fun question(n: Int, category: Category = Category.entries[n % 10], kind: String? = null) =
-        Question("q$n", category, kind, "Question $n?", "right", listOf("a", "b", "c"))
+        Question("q$n", category, kind, Level.entries[n / 10 % 3], "Question $n?", "right", listOf("a", "b", "c"))
 
     private val asked = List(3) { Asked(question(it), listOf("a", "right", "b", "c")) }
     private val solo = Game(asked, listOf("me"), 20_000)
@@ -98,6 +98,18 @@ class CoreTest {
         assertEquals(List(10) { 2 }, picked.groupBy { it.category }.values.map { it.size })
     }
 
+    @Test fun `the levels are shared out and a game climbs from easy to hard`() {
+        val pool = List(900) { question(it) }
+        val levels = Picker(Random(6)).pick(pool, 30, emptyList()).map { it.question.level }
+        assertEquals(List(10) { Level.EASY } + List(10) { Level.MEDIUM } + List(10) { Level.HARD }, levels)
+    }
+
+    @Test fun `one-offs don't crowd out the rest`() {
+        val pool = List(500) { question(it, Category.entries[it % 10]) } + List(400) { question(1000 + it, Category.entries[it % 10], "kind${it % 200}") }
+        val alone = (1..50).sumOf { n -> Picker(Random(n)).pick(pool, 10, emptyList()).count { it.question.kind == null } }
+        assertTrue("$alone of 500", alone in 25..150)
+    }
+
     @Test fun `a small pool gives what it has, without doubles`() {
         val picked = Picker(Random(4)).pick(List(7) { question(it, kind = "same") }, 20, emptyList())
         assertEquals(7, picked.map { it.question.id }.toSet().size)
@@ -110,14 +122,11 @@ class CoreTest {
         assertEquals(setOf(0, 1, 2, 3), picked.map { it.right }.toSet())
     }
 
-    @Test fun `the packs in the app are sound`() {
-        val packs = listOf("checked", "extra").map { name ->
-            java.io.File("../app/src/main/assets/$name.tsv").useLines { Question.read(it) }
-        }
-        assertTrue("Only ${packs[0].size} checked questions", packs[0].size >= 3_000)
-        val all = packs.flatten()
+    @Test fun `the questions in the app are sound`() {
+        val all = java.io.File("../app/src/main/assets/questions.tsv").useLines { Question.read(it) }
+        assertTrue("Only ${all.size} questions", all.size >= 15_000)
         assertEquals(all.size, all.map { it.id }.toSet().size)
         for (q in all) assertEquals(q.text, 4, (q.wrong + q.answer).toSet().size)
-        for (c in Category.entries) assertTrue(c.title, packs[0].count { it.category == c } >= 150)
+        for (c in Category.entries) for (l in Level.entries) assertTrue("${c.title} ${l.title}", all.count { it.category == c && it.level == l } >= 80)
     }
 }

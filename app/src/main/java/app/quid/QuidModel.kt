@@ -20,7 +20,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     constructor(app: Application) : this(app, Dispatchers.IO.limitedParallelism(1))
 
     private val store = Store(app)
-    private var packs by mutableStateOf<Packs?>(null)
+    private var all by mutableStateOf<List<Question>?>(null)
     var seen by mutableStateOf(emptyMap<String, Long>())
         private set
 
@@ -31,28 +31,24 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     var game by mutableStateOf<Game?>(null)
         private set
 
-    private class Packs(val checked: List<Question>, val extra: List<Question>)
-
     init {
         Feel.start(app)
         feel(choices)
         viewModelScope.launch {
             val (read, before) = withContext(disk) {
-                Packs(store.pack("checked"), store.pack("extra")) to (store.seen() to store.removed())
+                store.questions() to (store.seen() to store.removed())
             }
             seen = before.first
             removed = before.second
-            packs = read
+            all = read
         }
     }
 
-    val ready: Boolean get() = packs != null
-    val checkedCount: Int get() = packs?.checked?.size ?: 0
-    val extraCount: Int get() = packs?.extra?.size ?: 0
+    val ready: Boolean get() = all != null
+    val total: Int get() = all?.size ?: 0
 
     val pool: List<Question>
-        get() = packs?.run { if (choices.extra) checked + extra else checked }.orEmpty()
-            .filter { it.category in choices.categories && it.id !in removed }
+        get() = all.orEmpty().filter { it.category in choices.categories && it.level in choices.levels && it.id !in removed }
 
     /** How many questions are left that this phone hasn't shown yet. */
     val unseen: Int get() = pool.count { it.id !in seen }
@@ -115,7 +111,7 @@ class QuidModel(app: Application, private val disk: CoroutineDispatcher) : Andro
     }
 
     /** The removed questions as text, for passing on to whoever looks after the pack. */
-    fun removedAsText(): String = packs?.run { checked + extra }.orEmpty().filter { it.id in removed }
+    fun removedAsText(): String = all.orEmpty().filter { it.id in removed }
         .joinToString("\n") { "${it.id}  ${it.text}  ${it.answer}" }
 
     companion object {

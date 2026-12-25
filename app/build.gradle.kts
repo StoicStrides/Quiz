@@ -72,7 +72,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-check(file("src/main/assets/checked.tsv").exists()) {
-    "The question packs aren't built yet. See \"Build it yourself\" in README.md."
+check(file("src/main/assets/questions.tsv").exists()) {
+    "The questions aren't built yet. See \"Build it yourself\" in README.md."
 }
 apply(from = rootProject.file("gradle/privacy.gradle.kts"))

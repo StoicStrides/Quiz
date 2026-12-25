@@ -109,7 +109,7 @@ private class Room(seed: Int = 1, hostSeen: Seen = emptyMap()) {
     fun start(count: Int = 5, limitMs: Long? = 20_000) = assertTrue(host.start(pool, count, limitMs))
 
     companion object {
-        val pool = List(300) { Question("%010x".format(it), Category.entries[it % 10], null, "Question $it?", "right", listOf("a", "b", "c")) }
+        val pool = List(300) { Question("%010x".format(it), Category.entries[it % 10], null, Level.entries[it % 3], "Question $it?", "right", listOf("a", "b", "c")) }
     }
 }
 
@@ -386,7 +386,7 @@ class BuzzerTest {
         val seen = mapOf("00000000ff" to 60_000L, "ffffffffff" to 1_798_000_000_000L / 60_000 * 60_000)
         val view = View(
             47, "me", "host", listOf(Seat("me", "Zoë", 3, true), Seat("host", "Hetty", 0, false)), Stage.SHOWN, Turn(2, 7, 1), 20,
-            20_000, null, 0, null, "00000000ff", Category.FOOD, "What’s “quid”?", listOf("a", "b", "c", "d"), mapOf("me" to 2, "host" to null), 2, "me", mapOf("host" to 84L),
+            20_000, null, 0, null, "00000000ff", Category.FOOD, Level.HARD, "What’s “quid”?", listOf("a", "b", "c", "d"), mapOf("me" to 2, "host" to null), 2, "me", mapOf("host" to 84L),
         )
         val all = listOf(
             Message.Hello(VERSION, "me", "Zoë", seen), Message.Buzz(Turn(1, 2, 3), 412), Message.Answer(Turn(1, 2, 0), 3),

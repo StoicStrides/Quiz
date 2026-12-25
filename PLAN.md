@@ -2,7 +2,7 @@
 
 | Stage | What it adds | Done when |
 |---|---|---|
-| **1. Quiz engine** (built) | Touch quiz for one player, question packs, no repeats | A whole game works in aeroplane mode |
+| **1. Quiz engine** (built) | Touch quiz for one player, 15,300 checked questions at three levels, no repeats | A whole game works in aeroplane mode |
 | **2. Buzzers** (built, needs trying on three phones) | One phone hosts and the others join over Bluetooth, with the same question on every phone | Three phones finish a game, even if one drops out and rejoins |
 | **3. Voice controls** | Questions read aloud, spoken commands and spoken multiple choice | A whole game works without touching the phone |
 | **4. Spoken answers** | Free answers, near misses, "I was right" | It copes with real voices in a noisy room |

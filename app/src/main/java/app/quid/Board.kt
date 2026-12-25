@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.quid.core.Category
+import app.quid.core.Level
 
 enum class Mark { OPEN, RIGHT, WRONG, REST }
 
@@ -56,6 +58,7 @@ data class Board(
     /** Changes with every new question, and brings it in with a sweep. */
     val key: Any,
     val category: Category,
+    val level: Level,
     val text: String,
     val options: List<String>,
     val marks: List<Mark>,
@@ -115,7 +118,10 @@ fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable Column
             pinned = foot, scroll = scroll,
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(board.category.title, fontWeight = FontWeight.W700)
+                Column {
+                    Text(board.category.title, fontWeight = FontWeight.W700)
+                    Text(board.level.title, fontSize = 15.sp, lineHeight = 18.sp)
+                }
                 Text(board.place, fontWeight = FontWeight.W700)
             }
             strip()
@@ -128,9 +134,16 @@ fun BoardScreen(board: Board, onAnswer: (Int) -> Unit, strip: @Composable Column
                 ) else if (left != null && limit != null) TimeLeft(left, limit, tone.accent(subject, full), board.key)
             }
             if (board.note != null) Text(board.note, Modifier.padding(top = 2.dp).arrive(board.note).semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.W700)
-            val length = board.text.length
+            // A question about a flag starts with the flag, which is worth showing properly.
+            val flag = board.text.takeIf { it.codePointAt(0) in 0x1F1E6..0x1F1FF }?.substringBefore(' ')
+            val text = if (flag == null) board.text else board.text.substringAfter(' ')
+            if (flag != null) Text(
+                flag, Modifier.padding(top = 14.dp).arrive(board.key).clearAndSetSemantics { contentDescription = "A flag" },
+                fontSize = 110.sp, lineHeight = 120.sp,
+            )
+            val length = text.length
             Text(
-                board.text, Modifier.padding(top = 20.dp).arrive(board.key).semantics { heading() },
+                text, Modifier.padding(top = if (flag == null) 20.dp else 0.dp).arrive(board.key).semantics { heading() },
                 fontSize = (if (length <= 45) 38 else if (length <= 80) 33 else 28).sp,
                 lineHeight = (if (length <= 45) 41 else if (length <= 80) 37 else 33).sp,
                 fontWeight = FontWeight.W700, letterSpacing = (-0.4).sp,

@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.quid.core.Category
+import app.quid.core.Level
 import app.quid.core.Question
 import app.quid.core.Refusal
 import app.quid.core.Stage
@@ -60,7 +61,7 @@ class PartyTest {
     private val radios = ArrayList<Air.Phone>()
     private val phones = ArrayList<PartyModel>()
     private fun phone() = PartyModel(app) { air.Phone().also { radios += it } }.also { phones += it }
-    private val pool = List(60) { Question("%010x".format(it), Category.entries[it % 10], null, "Question $it?", "right", listOf("a", "b", "c")) }
+    private val pool = List(60) { Question("%010x".format(it), Category.entries[it % 10], null, Level.entries[it % 3], "Question $it?", "right", listOf("a", "b", "c")) }
 
     @After fun close() = phones.forEach { it.leave() }
 

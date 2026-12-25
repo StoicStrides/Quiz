@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Builds the two question packs that go inside the app.
+"""Builds the pack of questions that goes inside the app.
 
-    python3 questions/build.py <folder with OpenTriviaQA> <folder for the packs>
+    python3 questions/build.py <folder with OpenTriviaQA> <folder for the pack>
 
-checked.tsv  questions somebody has read: written.txt, the facts-*.txt tables, and the ones from
-             OpenTriviaQA that are listed in checked.tsv here
-extra.tsv    more from OpenTriviaQA, only filtered by the rules below
+written.txt    written for Quid
+facts-*.txt    tables of facts, each of which makes a question
+made.tsv       made from open data, and only kept if Wikipedia backs them up. README.md here says how
+checked.tsv    the ones from OpenTriviaQA that were read and kept, some of them reworded
+levels.tsv     how hard the first, second and fourth of those are
 
-Each line is: id, category, kind, question, right answer, three wrong answers. An id never changes when a
-question from OpenTriviaQA is reworded, so phones still know who has seen it.
+Each line of the pack is: id, category, kind, level, question, right answer, three wrong answers. An id never
+changes when a question from OpenTriviaQA is reworded, so phones still know who has seen it.
 """
 import collections
 import glob
@@ -39,17 +41,10 @@ SOURCE = {
     "for-kids": "gen", "religion-faith": "gen",
 }
 FOOD = re.compile(r"\b(dish|cheese|soup|cocktail|cake|drink|beverage|wine|coffee|cuisine|bread|noodles|rice|ice cream|kitchen|fruit|vegetable|cooked|dessert|foods?)\b", re.I)
-DATED = re.compile(r"\b(current|currently|latest|recent|recently|today|now|as of|so far|to date|this year|still|newest|last|average|approximately|most|record|ever|only|largest|fastest|biggest|tallest|highest|longest)\b|\b20[0-3]\d\b", re.I)
-NEEDS_CONTEXT = re.compile(r"\b(of|among) (these|the following|the above|those)\b|\bthe following\b|\b(these|not|except|this|never|you|your)\b", re.I)
-ALL_OF = re.compile(r"\b(all|none|both|neither|any) of\b|\ball the above\b|^(none|all|both|neither)\b", re.I)
-AMERICAN = re.compile(r"\b(U\.?S\.?A?|Americas?|Americans?|NFL|NBA|MLB|NHL|NCAA|NASCAR|Super Bowl|World Series|baseball|football|quarterback|sitcom|soap|reality|Survivor|Idol|states?|presidents?|senator|congress|supreme court|episode|season|county|college|university|WWE|wrestl\w+|Nickelodeon|anime|amendment|governor)\b", re.I)
-SENSITIVE = re.compile(r"\b(suicide|suicidal|sex\w*|rape\w*|drugs?|marijuana|cannabis|cocaine|heroin|nazis?|hitler|holocaust|jew\w*|muslims?|gay|murder\w*|kill\w*|porn\w*|condoms?|hiv|aids|genital\w*|penis|vagina\w*|racis\w*|slaves?|scientolog\w*|terror\w*|abortion)\b", re.I)
-LOST = re.compile(r"\b(dont|doesnt|didnt|isnt|wasnt|arent|werent|cant|couldnt|wouldnt|wont|hasnt|hadnt|whats|thats|theres|theyre|youre|countrys|citys|bodys|earths|englands|britains|womans|natures|peoples|childrens|womens|mens|todays)\b", re.I)
 
 
 def trivia(folder):
     for path in sorted(glob.glob(os.path.join(folder, "categories", "*"))):
-        name = os.path.basename(path)
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read().replace("\r", "")
         for block in re.split(r"(?m)^#Q ", text)[1:]:
@@ -58,20 +53,7 @@ def trivia(folder):
                 continue
             q, a = " ".join(block[: m.start()].split()), " ".join(m.group(1).split())
             options = [" ".join(o.split()) for o in re.findall(r"(?m)^[A-Z] (.*)$", block[m.end():])]
-            yield name, q, a, options
-
-
-def clean_enough(q, a, options):
-    wrong = [o for o in options if o != a]
-    return (
-        len(options) == 4 and len(wrong) == 3 and len({plain(o) for o in options}) == 4
-        and q.endswith("?") and 25 <= len(q) <= 105 and "\ufffd" not in q + "".join(options)
-        and "_" not in q and "..." not in q and q.count('"') % 2 == 0
-        and len(a.split()) <= 4 and max(map(len, options)) <= 32 and plain(a) not in plain(q)
-        and not any(ALL_OF.search(o) for o in options)
-        and not any(r.search(q) for r in (DATED, NEEDS_CONTEXT, AMERICAN, SENSITIVE, LOST))
-        and not AMERICAN.search(a) and not any(SENSITIVE.search(o) for o in options)
-    )
+            yield q, a, options
 
 
 # --- Our own ------------------------------------------------------------------------------------------------
@@ -113,7 +95,8 @@ def years(right, key):
 BRITISH = {"color": "colour", "colors": "colours", "colored": "coloured", "favorite": "favourite", "gray": "grey",
            "theater": "theatre", "center": "centre", "meters": "metres", "kilometers": "kilometres", "mollusk": "mollusc",
            "harbor": "harbour", "honor": "honour", "neighbor": "neighbour", "flavor": "flavour", "aluminum": "aluminium",
-           "colorful": "colourful", "movie": "film", "movies": "films", "soccer": "football", "jewelry": "jewellery", "behavior": "behaviour", "czar": "tsar"}
+           "colorful": "colourful", "movie": "film", "movies": "films", "soccer": "football", "jewelry": "jewellery", "behavior": "behaviour", "czar": "tsar",
+           "odor": "odour", "vapor": "vapour", "maneuverable": "manoeuvrable"}
 
 
 def tidy(s):
@@ -128,69 +111,67 @@ def option(s):
 
 
 def main(folder, out):
-    checked, extra, seen = [], [], set()
+    rows, seen = [], set()
 
     for key, category, kind, q, a, wrong in tables():
-        checked.append((key, category, kind, q, a, wrong))
+        rows.append((key, category, kind, None, q, a, wrong))
     for line in lines("written.txt"):
         category, q, a, wrong = line.split("|")
-        checked.append((sha(q), category, "-", q, a, wrong.split(" / ")))
+        rows.append((sha(q), category, "-", None, q, a, wrong.split(" / ")))
 
     listed = {r[0]: r for r in (l.split("\t") for l in lines("checked.tsv"))}
-    rejected = set(lines("rejected.txt"))
-    for source, q, a, options in trivia(folder):
+    for q, a, options in trivia(folder):
         key = sha(plain(q) + "|" + plain(a))
-        if key in seen or key in rejected:
-            continue
-        category = SOURCE.get(source)
-        if key in listed:
-            row = listed[key]
-            category = row[1]
-            wrong = [o for o in options if o != a]
-            if len(row) > 2:
-                q = row[2]
-            if len(row) > 3:
-                a, wrong = row[3], row[4:]
-            target = checked
-        elif category and clean_enough(q, a, options):
-            wrong, target = [o for o in options if o != a], extra
-        else:
+        if key in seen or key not in listed:
             continue
         seen.add(key)
+        row = listed[key]
+        category = row[1]
+        wrong = [o for o in options if o != a]
+        if len(row) > 2:
+            q = row[2]
+        if len(row) > 3:
+            a, wrong = row[3], row[4:]
         if FOOD.search(q) and category in ("gen", "geo", "spo"):
             category = "foo"
-        target.append((key, category, "-", q, a, wrong))
+        rows.append((key, category, "-", None, q, a, wrong))
     for key in set(listed) - seen:
         problems.append(f"listed in checked.tsv but not in OpenTriviaQA: {key}")
 
+    for line in lines("made.tsv"):
+        key, category, kind, level, q, a, *wrong = line.split("\t")
+        rows.append((key, category, kind, level, q, a, wrong))
+
+    levels = dict(l.split("\t") for l in lines("levels.tsv"))
     words = lambda q: frozenset(w for w in plain(q).split() if len(w) > 3)
     by_answer = collections.defaultdict(list)
+    kept, ids, texts = [], set(), set()
+    for key, category, kind, level, q, a, wrong in rows:
+        q, a, wrong = tidy(q), option(a), [option(w) for w in wrong]
+        alike = [o for o in by_answer[plain(a)] if len(words(q) & o) / max(1, len(words(q) | o)) >= 0.6]
+        if alike and kind == "-":
+            print("same as another, left out:", q)
+            continue
+        by_answer[plain(a)].append(words(q))
+        level = level or levels.get(key)
+        if level not in ("1", "2", "3"):
+            problems.append(f"no level: {key} {q}")
+            continue
+        if category not in CATEGORIES or len(wrong) != 3 or len({plain(o) or o for o in [a, *wrong]}) != 4:
+            problems.append(f"bad options: {q} {a} {wrong}")
+        # Some patterns ask the same thing about different options, such as which of four countries has no coast.
+        if key in ids or (q.lower(), a.lower()) in texts:
+            problems.append(f"twice: {q} {a}")
+        if "\t" in q or not q.endswith("?") or max(map(len, [a, *wrong])) > 48 or len(q) > 125:
+            problems.append(f"bad text: {q} {a} {wrong}")
+        ids.add(key)
+        texts.add((q.lower(), a.lower()))
+        kept.append((key, category, kind, level, q, a, *wrong))
     os.makedirs(out, exist_ok=True)
-    for name, rows in (("checked", checked), ("extra", extra)):
-        kept, ids, texts = [], set(), set()
-        for key, category, kind, q, a, wrong in rows:
-            q, a, wrong = tidy(q), option(a), [option(w) for w in wrong]
-            alike = [o for o in by_answer[plain(a)] if len(words(q) & o) / max(1, len(words(q) | o)) >= 0.6]
-            if alike and kind == "-":
-                if name == "checked":
-                    print("same as another, left out:", q)
-                continue
-            if name == "extra" and len({plain(o) for o in [a, *wrong]}) != 4:
-                continue
-            by_answer[plain(a)].append(words(q))
-            if category not in CATEGORIES or len(wrong) != 3 or len({plain(o) or o for o in [a, *wrong]}) != 4:
-                problems.append(f"bad options: {q} {a} {wrong}")
-            if key in ids or q.lower() in texts:
-                problems.append(f"twice: {q}")
-            if "\t" in q or not q.endswith("?") or max(map(len, [a, *wrong])) > 48 or len(q) > 125:
-                problems.append(f"bad text: {q} {a} {wrong}")
-            ids.add(key)
-            texts.add(q.lower())
-            kept.append("\t".join([key, category, kind, q, a, *wrong]))
-        with open(os.path.join(out, name + ".tsv"), "w", encoding="utf-8") as f:
-            f.write("\n".join(sorted(kept)) + "\n")
-        count = collections.Counter(k.split("\t")[1] for k in kept)
-        print(f"{name}: {len(kept)}", dict(count.most_common()))
+    with open(os.path.join(out, "questions.tsv"), "w", encoding="utf-8") as f:
+        f.write("\n".join(sorted("\t".join(k) for k in kept)) + "\n")
+    count = lambda i: dict(sorted(collections.Counter(k[i] for k in kept).items()))
+    print(f"questions: {len(kept)}", count(1), "levels:", count(3))
     if problems:
         sys.exit("\n".join(problems))
 

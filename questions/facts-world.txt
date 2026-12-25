@@ -53,7 +53,7 @@ Liverpool=Scousers; Newcastle=Geordies; Sunderland=Mackems; Birmingham=Brummies;
 @foo Which country does {} come from?
 paella=Spain; moussaka=Greece; goulash=Hungary; fondue=Switzerland; pierogi=Poland; ratatouille=France; stollen=Germany; Wiener schnitzel=Austria; the pastel de nata=Portugal; risotto=Italy; the İskender kebab=Turkey; colcannon=Ireland; gravlax=Sweden
 sushi=Japan; kimchi=South Korea; pad thai=Thailand; pho=Vietnam; rendang=Indonesia; Peking duck=China; biryani=India; the national dish adobo=Philippines; momo dumplings=Nepal; amok trey, a steamed fish curry,=Cambodia
-ceviche=Peru; poutine=Canada; jerk chicken=Jamaica; feijoada=Brazil; mole poblano=Mexico; biltong=South Africa; the tagine=Morocco; injera=Ethiopia; clam chowder=USA; the Anzac biscuit=Australia; arepas=Venezuela; the drink mate, served in a gourd,=Argentina; ropa vieja=Cuba
+ceviche=Peru; poutine=Canada; jerk chicken=Jamaica; feijoada=Brazil; mole poblano=Mexico; biltong=South Africa; the tagine=Morocco; injera=Ethiopia; clam chowder=USA; the Anzac biscuit=Australia; the arepa=Venezuela; the drink mate, served in a gourd,=Argentina; ropa vieja=Cuba
 Gouda=Netherlands; feta=Greece; Manchego=Spain; Camembert=France; Emmental=Switzerland; Jarlsberg=Norway; Havarti=Denmark; Pecorino=Italy; halloumi=Cyprus; Caerphilly=Wales; Wensleydale=England
 the beer Carlsberg=Denmark; the beer Heineken=Netherlands; the beer Peroni=Italy; the beer Kingfisher=India; the beer Asahi=Japan; the beer Tiger=Singapore; the beer Tsingtao=China; the beer Red Stripe=Jamaica; the beer Corona=Mexico; the beer Pilsner Urquell=Czechia; the beer San Miguel=Philippines; the beer Efes=Turkey
 @foo What is the main ingredient of {}?

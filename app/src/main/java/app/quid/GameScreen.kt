@@ -43,7 +43,7 @@ fun GameScreen(game: Game, removed: Boolean, onMove: (Move) -> Unit, onRemove: (
     val asked = game.asked
     val shown = game.shown
     val board = Board(
-        key = game.index, category = asked.question.category, text = asked.question.text, options = asked.options,
+        key = game.index, category = asked.question.category, level = asked.question.level, text = asked.question.text, options = asked.options,
         marks = asked.options.indices.map { i ->
             when {
                 shown == null -> Mark.OPEN

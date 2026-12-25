@@ -79,7 +79,7 @@ dcb3b003bc	his	What is the fifth sign of the zodiac?	Leo	Virgo	Gemini	Taurus
 38d1696619	his
 6bdab35c93	his	How many children did Queen Victoria have?	9	5	7	11
 4de1e26d18	his
-4fd2bf0b41	his
+4fd2bf0b41	his	What was the decisive battle of the Norman Conquest of England?	Battle of Hastings	Battle of Pevensey	Battle of Stamford Bridge	Battle of Fulford
 980125bf02	his
 c977cec63f	his
 b0c158b135	his	The Battle of Marathon was part of which wars?	Persian Wars	Peloponnesian Wars	Parthian Wars	Punic Wars
@@ -162,7 +162,7 @@ f12810d18e	sci	Roughly how fast does light travel in a vacuum?	300,000 km/s	500,
 e70aef5cb5	sci
 54849c16a1	sci	Which colour of visible light has the shortest wavelength?
 d11b2809df	sci	Prometea, born in 2003, was the first clone of which animal?	Horse	Cat	Pig	Rabbit
-a9673349d9	sci
+a9673349d9	sci	What was the first privately financed craft to take a person into space?
 8182b967a9	sci
 47340df333	sci
 b8f6664811	sci
@@ -186,7 +186,7 @@ d0f16a5fef	sci
 4ca12d5396	sci
 13ce09734f	sci
 a9285a7254	sci
-7e539e042b	sci
+7e539e042b	sci	What kind of telescope is NASA’s Chandra space observatory, launched in 1999?	X-ray telescope	Optical telescope	Infrared telescope	Radio telescope
 7325ede4ab	sci
 17344e0149	sci
 6cf1d39738	sci	Which animals does malacology study?	Molluscs	Jellyfish	Monotremes	Arthropods
@@ -211,7 +211,7 @@ dfc8d5dddd	sci	How many pairs of chromosomes do humans normally have?	23	18	20	4
 bb86463985	sci
 99e738cef8	sci
 697b512c6a	sci
-3dac17140f	sci
+3dac17140f	sci	What do Chinese, Japanese and Korean people call the planet Jupiter?
 9004d70550	nat
 5755417934	nat
 a63a700037	nat
@@ -227,7 +227,6 @@ b415968849	nat
 be3f6c8025	nat
 1ea3b2ecbc	nat
 206bc8a57e	nat
-407ce9975c	nat
 98605e4412	nat
 3027d9b228	nat
 33ea80750f	nat	What does the name Triceratops mean?	Three-horned face	Three big horns	Horned beast	Three-toed lizard
@@ -460,7 +459,6 @@ a5d2c8d674	gen
 b8579b001b	mus	What was Freddie Mercury's birth name?	Farrokh Bulsara	Reginald Dwight	Georgios Panayiotou	Harry Webb
 94c9159147	his	What was the name of one of the Titanic's sister ships?	Olympic	Lusitania	Mauretania	Carpathia
 31880cbf23	gen
-3c9b2cd87e	gen
 73f805ca3e	gen
 f7b052a857	gen
 58813cb334	nat

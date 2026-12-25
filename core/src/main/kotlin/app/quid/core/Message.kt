@@ -7,7 +7,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 /** Goes up whenever phones with the old number couldn't follow the new one. */
-const val VERSION = 2
+const val VERSION = 3
 
 /** Points at one opening of one question, so that a buzz that arrives late can't count for the next one. */
 data class Turn(val game: Int, val question: Int, val go: Int)
@@ -34,6 +34,7 @@ data class View(
     val holder: String? = null,
     val id: String = "",
     val category: Category = Category.GENERAL,
+    val level: Level = Level.EASY,
     val text: String = "",
     val options: List<String> = emptyList(),
     val picks: Map<String, Int?> = emptyMap(),
@@ -135,7 +136,7 @@ private fun DataOutputStream.put(v: View) {
     for (s in v.seats) { writeUTF(s.key); writeUTF(s.name); writeShort(s.score); writeBoolean(s.here) }
     writeByte(v.stage.ordinal); put(v.turn); writeShort(v.total)
     writeLong(v.limitMs ?: -1); writeLong(v.leftMs ?: -1); writeLong(v.answerMs)
-    writeUTF(v.holder.orEmpty()); writeUTF(v.id); writeByte(v.category.ordinal); writeUTF(v.text)
+    writeUTF(v.holder.orEmpty()); writeUTF(v.id); writeByte(v.category.ordinal); writeByte(v.level.ordinal); writeUTF(v.text)
     writeByte(v.options.size)
     v.options.forEach(::writeUTF)
     writeByte(v.picks.size)
@@ -154,7 +155,8 @@ private fun DataInputStream.view(): View {
         seats = List(readUnsignedByte()) { Seat(readUTF(), readUTF(), readUnsignedShort(), readBoolean()) },
         stage = Stage.entries[readByte().toInt()], turn = turn(), total = readUnsignedShort(),
         limitMs = time(), leftMs = time(), answerMs = readLong(),
-        holder = key(), id = readUTF(), category = Category.entries[readByte().toInt()], text = readUTF(),
+        holder = key(), id = readUTF(), category = Category.entries[readByte().toInt()],
+        level = Level.entries[readByte().toInt()], text = readUTF(),
         options = List(readUnsignedByte()) { readUTF() },
         picks = List(readUnsignedByte()) { readUTF() to option() }.toMap(),
         right = option(), winner = key(),
